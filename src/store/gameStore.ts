@@ -203,9 +203,9 @@ export class GameStore {
     };
   };
 
-  getSnapshot(): GameStoreSnapshot {
+  getSnapshot = (): GameStoreSnapshot => {
     return this.snapshot;
-  }
+  };
 
   dispose(): void {
     if (this.disposed) return;
