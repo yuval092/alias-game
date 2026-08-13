@@ -63,7 +63,7 @@
             },
             "pawnPos": {
               ".write": "auth.uid === root.child('rooms/'+$room+'/turn/teamId').val() || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val()",
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= root.child('rooms/'+$room+'/config/boardSize').val()"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && (!root.child('rooms/'+$room).exists() || newData.val() <= root.child('rooms/'+$room+'/config/boardSize').val())"
             },
             "nextTurnStealing": {
               ".write": "auth.uid === root.child('rooms/'+$room+'/turn/teamId').val() || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val()",

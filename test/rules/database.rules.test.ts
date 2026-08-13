@@ -324,6 +324,45 @@ describe.skipIf(!emulatorAvailable)('RTDB security rules', () => {
     const snap = await db.ref(`rooms/${brandNew}`).get();
     expect(snap.val().meta.hostUid).toBe(TEAM_A);
   });
+
+  it('client createRoom payload succeeds (mirrors src/net/client.ts createRoom)', async () => {
+    const uid = TEAM_A;
+    const db = acting(uid).database();
+    const code = 'BB22B';
+    const config = {
+      timerSec: 60,
+      exactFinish: false,
+      skipPenalty: true,
+      firstWordNum: 1,
+      boardSize: 20,
+      stealingSpaces: [],
+      maxTeams: 4,
+    };
+    const payload: Record<string, unknown> = {
+      'meta/createdAt': 123,
+      'meta/hostUid': uid,
+      'meta/state': 'lobby',
+      'meta/lang': 'he',
+      'meta/deckSource': 'bundled:he' as const,
+      'meta/deckSeed': 7,
+      'meta/order': [uid],
+      config,
+      [`teams/${uid}/name`]: 'Alpha',
+      [`teams/${uid}/color`]: 'orange',
+      [`teams/${uid}/icon`]: '🦊',
+      [`teams/${uid}/pawnPos`]: 0,
+      [`teams/${uid}/present`]: true,
+      [`teams/${uid}/joinedAt`]: 456,
+      [`teams/${uid}/nextTurnStealing`]: false,
+    };
+
+    await expect(db.ref(`rooms/${code}`).update(payload)).resolves.toBeUndefined();
+
+    // the creator can now read their own lobby room back
+    const snap = await db.ref(`rooms/${code}`).get();
+    expect(snap.val().meta.hostUid).toBe(uid);
+    expect(snap.val().teams[uid].pawnPos).toBe(0);
+  });
 });
 
 function boardSize(): number {
