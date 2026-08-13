@@ -76,6 +76,9 @@ export class GameStore {
   private state: GameState;
   private meta: RoomMeta;
   private errorMsg: string | null = null;
+  /** Monotonic snapshot counter; incremented on every `onRoom`. Used to decide
+   * whether an optimistic write's rejection may still roll back. */
+  private version = 0;
 
   /** Unshuffled source words + the current shuffled deck/derivation key. */
   private sourceWords: string[];
@@ -158,6 +161,10 @@ export class GameStore {
   }
 
   private onRoom(payload: { state: GameState; meta: RoomMeta }): void {
+    this.version++;
+    // A reconciling server snapshot is proof the last dispatch landed (or at
+    // least that the room moved on) — clear any dispatch-level error banner.
+    this.errorMsg = null;
     this.state = payload.state;
     this.meta = payload.meta;
     this.lang = payload.meta.lang;
@@ -191,6 +198,7 @@ export class GameStore {
     if (next === this.state) return Promise.resolve(); // invalid / no-op — no write
 
     const prev = this.state;
+    const versionAtDispatch = this.version;
     this.state = next;
     this.recomputeDeck(this.state.deckSeed);
     this.errorMsg = null;
@@ -202,8 +210,15 @@ export class GameStore {
     // playing a phantom state that diverges from the room, and the error is
     // surfaced to the UI via the snapshot.
     return this.client.dispatch(this.roomCode, prev, action, ctx).catch((err: unknown) => {
-      this.state = prev;
-      this.recomputeDeck(prev.deckSeed);
+      // Roll back ONLY if no remote snapshot arrived while this write was in
+      // flight. If `onRoom` fired (this.version advanced), the room already
+      // reconciled to newer state — rolling back to `prev` would clobber it and
+      // strand this phone on stale state forever (no further snapshot for that
+      // path). Keep the latest snapshot in that case.
+      if (this.version === versionAtDispatch) {
+        this.state = prev;
+        this.recomputeDeck(prev.deckSeed);
+      }
       this.errorMsg = err instanceof Error ? err.message : String(err);
       this.snapshot = this.makeSnapshot();
       this.emit();

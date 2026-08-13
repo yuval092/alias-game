@@ -63,7 +63,11 @@ export type Action =
   | { type: 'resolve' }
   | { type: 'advanceTurn' }
   | { type: 'endTurnEarly' }
-  | { type: 'endGame' };
+  | { type: 'endGame' }
+  // Host-only escape that resolves the current turn in `result` / `timeoutSteal`
+  // — phases that otherwise only the next team (result) or the explainer
+  // (timeoutSteal) can advance, so a dead device left them permanently stuck.
+  | { type: 'hostResolve' };
 
 export interface ReduceCtx {
   now: number; // epoch ms, injected for timer checks (required for timerExpired/advanceTurn)

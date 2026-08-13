@@ -32,6 +32,7 @@ export default function Room() {
     // loading state so the previous room never renders under the new URL.
     setReady(false);
     let disposed = false;
+    let unsubPresence: (() => void) | undefined;
     (async () => {
       try {
         const user = await signInAnonymouslyIdempotent();
@@ -40,7 +41,13 @@ export default function Room() {
         // the store corrects `lang` (and source words) from room meta on subscribe.
         initGameStore({ roomCode: norm, lang: 'en' as DeckLang, myUid: user.uid });
         const client = new RoomClient();
-        await client.armPresence(norm, user.uid);
+        // H-6: keep the presence subscription's unsubscribe so back-navigation
+        // / unmount tears down the per-visit listener (and its reconnect re-arm
+        // writes) instead of leaking one per room visit. The initial `present:
+        // true` write plus the live subscription mirror armPresence, but hand us
+        // the dispose handle to call in cleanup.
+        await client.setPresence(norm, user.uid, true);
+        unsubPresence = client.subscribePresence(norm, user.uid);
         if (disposed) return;
         setReady(true);
       } catch {
@@ -49,6 +56,7 @@ export default function Room() {
     })();
     return () => {
       disposed = true;
+      unsubPresence?.();
       try {
         getGameStore().dispose();
       } catch {
@@ -74,6 +82,11 @@ function RoomBody() {
   const remaining = useRemainingSeconds();
   const locale = useLocale();
   const amHost = hostUid != null && hostUid.length > 0 && hostUid === myUid;
+  // True when this device's team owns the ball in the current phase: the
+  // explainer in `timeoutSteal`, or the next team in `result`. The host escape
+  // controls below hide when the team already has its normal buttons, so their
+  // labels never collide with the explainer's/next team's.
+  const amTurnOwner = state.turn ? state.turn.teamId === myUid : false;
 
   // Room lifecycle / cleanup. A room that reached game over is no longer in use;
   // when its HOST leaves (e.g. "play again" → navigate home) we delete it from
@@ -111,7 +124,11 @@ function RoomBody() {
     if (expiredRef.current === turnKey) return;
     expiredRef.current = turnKey;
     if (turn.teamId === myUid) {
-      void dispatch({ type: 'timerExpired' });
+      void dispatch({ type: 'timerExpired' }).catch(() => {
+        // H-5: the write was rejected; the store rolls back to the same expired
+        // turn, so the latch must clear or expiry is never re-dispatched.
+        expiredRef.current = null;
+      });
       vibrate([200, 100, 200]);
     }
   }, [state.phase, remaining, turn, turnKey, myUid, dispatch]);
@@ -166,25 +183,47 @@ function RoomBody() {
       </div>
       {/* Host admin bar during a turn. Kept in normal flow (below the game
           screen) rather than a fixed bottom overlay so it never covers the
-          active explainer's Correct / Skip scoring buttons. */}
-      {amHost && state.phase === 'explain' && (
-        <div
-          style={{
-            display: 'flex',
-            gap: 'var(--sp-2)',
-            padding: 'var(--sp-3)',
-            background: 'var(--surface, #2A2624)',
-          }}
-        >
-          <button
-            className={`${common.btn} ${common.btnDanger}`}
-            style={{ flex: 1 }}
-            onClick={() => void dispatch({ type: 'endGame' })}
+          active explainer's Correct / Skip scoring buttons. Also shown in
+          `result`/`timeoutSteal` (H-2): those phases can only be advanced by
+          the next team / explainer, so if that device died the room would stall
+          forever — the host gets an "advance / resolve" escape here. */}
+      {amHost &&
+        (state.phase === 'explain' || state.phase === 'result' || state.phase === 'timeoutSteal') && (
+          <div
+            style={{
+              display: 'flex',
+              gap: 'var(--sp-2)',
+              padding: 'var(--sp-3)',
+              background: 'var(--surface, #2A2624)',
+            }}
           >
-            {t(locale, 'host.end-game')}
-          </button>
-        </div>
-      )}
+            {state.phase === 'result' && !amTurnOwner && (
+              <button
+                className={`${common.btn} ${common.btnPrimary}`}
+                style={{ flex: 1 }}
+                onClick={() => void dispatch({ type: 'hostResolve' })}
+              >
+                {t(locale, 'team.continue')}
+              </button>
+            )}
+            {state.phase === 'timeoutSteal' && !amTurnOwner && (
+              <button
+                className={`${common.btn} ${common.btnDanger}`}
+                style={{ flex: 1 }}
+                onClick={() => void dispatch({ type: 'hostResolve' })}
+              >
+                {t(locale, 'game.no-one')}
+              </button>
+            )}
+            <button
+              className={`${common.btn} ${common.btnDanger}`}
+              style={{ flex: 1 }}
+              onClick={() => void dispatch({ type: 'endGame' })}
+            >
+              {t(locale, 'host.end-game')}
+            </button>
+          </div>
+        )}
     </div>
   );
 }

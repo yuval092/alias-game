@@ -496,3 +496,37 @@ describe('endGame declares the leading team as winner', () => {
     expect(reduce(s, { type: 'endGame' }, c)).toBe(s);
   });
 });
+
+describe('hostResolve (host escape for stalled result/timeoutSteal)', () => {
+  it('advances from `result`, skipping the next team whose device may be gone', () => {
+    const c = ct();
+    let s = setup();
+    s = reduce(s, { type: 'resolve' }, c); // a resolves -> phase result, turn for b
+    expect(s.phase).toBe('result');
+    expect(s.turn!.teamId).toBe('b');
+    const s2 = reduce(s, { type: 'hostResolve' }, c);
+    expect(s2.phase).toBe('result');
+    expect(s2.turn!.teamId).toBe('a'); // b's pending turn resolved (0 moved) -> next is a
+    expect(s2.teams.a.pawnPos).toBe(0);
+    expect(s2.teams.b.pawnPos).toBe(0);
+  });
+
+  it('resolves a stalled `timeoutSteal` (award to no one)', () => {
+    const c = ct();
+    let s = setup();
+    s = reduce(s, { type: 'timerExpired' }, ct(DECK, NOW + 100_000)); // timeoutSteal
+    expect(s.phase).toBe('timeoutSteal');
+    const s2 = reduce(s, { type: 'hostResolve' }, c);
+    expect(s2.phase).toBe('result');
+    expect(s2.teams.a.pawnPos).toBe(0);
+    expect(s2.teams.b.pawnPos).toBe(0);
+  });
+
+  it('is a no-op in explain and lobby', () => {
+    const c = ct();
+    const s0 = initialState();
+    expect(reduce(s0, { type: 'hostResolve' }, c)).toBe(s0);
+    const s = setup(); // explain phase
+    expect(reduce(s, { type: 'hostResolve' }, c)).toBe(s);
+  });
+});

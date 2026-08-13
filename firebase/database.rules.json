@@ -6,6 +6,11 @@
       "$room": {
         ".read": "auth != null && (data.child('meta/state').val() === 'lobby' || data.child('teams/'+auth.uid).exists())",
         ".write": "auth != null && (!data.exists() || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val())",
+        ".validate": "newData.child('meta/hostUid').exists()",
+        "$other": {
+          ".write": false,
+          ".validate": false
+        },
         "meta": {
           "hostUid": {
             ".write": "(!data.exists() && newData.isString() && auth.uid === newData.val()) || (newData.val() === null && auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val())",
@@ -32,8 +37,15 @@
             ".validate": "newData.isNumber()"
           },
           "order": {
-            ".write": "auth.uid === data.parent().child('hostUid').val() || (auth != null && data.exists() && root.child('rooms/'+$room+'/teams/'+auth.uid).exists())",
-            ".validate": "!newData.isString() && !newData.isNumber() && !newData.isBoolean()"
+            ".write": "auth.uid === data.parent().child('hostUid').val() || (auth != null && data.exists() && newData.exists() && root.child('rooms/'+$room+'/teams/'+auth.uid).exists())",
+            ".validate": "newData.hasChildren() && (root.child('rooms/'+$room+'/meta/hostUid').val() === auth.uid || !data.exists() || data.hasChildren() && ((!data.child('0').exists() || newData.child('0').exists()) && (!data.child('1').exists() || newData.child('1').exists()) && (!data.child('2').exists() || newData.child('2').exists()) && (!data.child('3').exists() || newData.child('3').exists()) && (!data.child('4').exists() || newData.child('4').exists()) && (!data.child('5').exists() || newData.child('5').exists()) && (!data.child('6').exists() || newData.child('6').exists()) && (!data.child('7').exists() || newData.child('7').exists())))",
+            "$k": {
+              ".validate": "newData.isString() && (root.child('rooms/'+$room+'/teams/'+newData.val()).exists() || (!data.parent().exists() && newData.val() === auth.uid)) && (root.child('rooms/'+$room+'/meta/hostUid').val() === auth.uid || (data.exists() ? newData.val() === data.val() : newData.val() === auth.uid))"
+            }
+          },
+          "$other": {
+            ".write": false,
+            ".validate": false
           }
         },
         "config": {
@@ -45,7 +57,7 @@
         },
         "teams": {
           "$uid": {
-            ".write": "!data.exists() && (auth.uid === $uid || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val())",
+            ".write": "!data.exists() && root.child('rooms/'+$room+'/meta/state').val() === 'lobby' && (auth.uid === $uid || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val())",
             "name": {
               ".write": "auth.uid === $uid || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val()",
               ".validate": "newData.isString() && newData.val().length <= 24"
@@ -59,7 +71,7 @@
               ".validate": "newData.isString() && newData.val().length <= 32"
             },
             "present": {
-              ".write": "auth.uid === $uid || (newData.val() === null && auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val())",
+              ".write": "(auth.uid === $uid && root.child('rooms/'+$room+'/meta/hostUid').exists()) || (newData.val() === null && auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val() && root.child('rooms/'+$room+'/meta/hostUid').exists())",
               ".validate": "newData.isBoolean()"
             },
             "pawnPos": {
@@ -73,13 +85,17 @@
             "joinedAt": {
               ".write": "auth.uid === $uid || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val()",
               ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".write": false,
+              ".validate": false
             }
           }
         },
         "turn": {
           ".write": "auth.uid === data.child('teamId').val() || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val()",
           "teamId": {
-            ".validate": "newData.isString()"
+            ".validate": "newData.isString() && (root.child('rooms/'+$room+'/teams/'+newData.val()).exists() || (!data.parent().exists() && newData.val() === auth.uid))"
           },
           "type": {
             ".validate": "newData.val() === 'normal' || newData.val() === 'stealing'"
@@ -91,17 +107,17 @@
             ".validate": "newData.isNumber()"
           },
           "correct": {
-            ".validate": "newData.isNumber()"
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
           },
           "mistakes": {
-            ".validate": "newData.isNumber()"
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
           },
           "skips": {
-            ".validate": "newData.isNumber()"
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
           },
           "awards": {
             "$k": {
-              ".validate": "newData.isNumber()"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
             }
           },
           "currentWord": {
@@ -112,6 +128,10 @@
           },
           "endsAt": {
             ".validate": "newData.val() === null || newData.isNumber()"
+          },
+          "$other": {
+            ".write": false,
+            ".validate": false
           }
         },
         "game": {
@@ -120,7 +140,7 @@
             ".validate": "newData.val() === 'lobby' || newData.val() === 'explain' || newData.val() === 'timeoutSteal' || newData.val() === 'result' || newData.val() === 'gameOver'"
           },
           "winner": {
-            ".validate": "newData.val() === null || newData.isString()"
+            ".validate": "newData.val() === null || root.child('rooms/'+$room+'/teams/'+newData.val()).exists()"
           },
           "lastResult": {
             ".validate": "newData.val() === null || newData.hasChildren(['moved'])",
@@ -128,10 +148,18 @@
               "$uid": {
                 ".validate": "newData.isNumber()"
               }
+            },
+            "$other": {
+              ".write": false,
+              ".validate": false
             }
           },
           "timeoutWord": {
             ".validate": "newData.val() === null || newData.isString()"
+          },
+          "$other": {
+            ".write": false,
+            ".validate": false
           }
         }
       }

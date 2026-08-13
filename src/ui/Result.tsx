@@ -55,7 +55,7 @@ export default function Result() {
         </button>
       ) : (
         <p style={{ textAlign: 'center', color: 'var(--ink-muted)', margin: 0 }}>
-          {t(locale, 'result.waiting-for-team', { team: nextTeam?.name ?? '' })}
+          {t(locale, 'result.waiting-for-team', { team: nextTeam?.name ?? '…' })}
         </p>
       )}
     </div>

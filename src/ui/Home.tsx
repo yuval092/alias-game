@@ -15,9 +15,40 @@ import styles from './Home.module.css';
 
 type Mode = 'create' | 'join';
 
+/** Persistent-network failures that blindly retrying won't fix. */
+function isNetworkError(e: unknown): boolean {
+  const m = e instanceof Error ? e.message : String(e);
+  return /unavailable|network|internet-connection|econn/i.test(m);
+}
+
 export default function Home() {
   const locale = useLocale();
   const navigate = useNavigate();
+
+  /** Differentiates the real cause of a failed join so the message isn't
+   * always the misleading "check the code" (permission, full room, started…).
+   * Reuses the existing i18n key where it fits; the newer distinctions are
+   * inlined bilingual strings (i18n keys would live in src/i18n, out of scope). */
+  const joinErrorText = (e: unknown): string => {
+    const m = e instanceof Error ? e.message : String(e);
+    const l = m.toLowerCase();
+    if (l.includes('does not exist') || l.includes('not found')) {
+      return t(locale, 'home.join-error'); // wrong / nonexistent code
+    }
+    if (l.includes('is full')) {
+      return locale === 'he' ? 'החדר מלא.' : 'That room is full.';
+    }
+    if (l.includes('not accepting')) {
+      return locale === 'he' ? 'המשחק כבר התחיל.' : 'That game has already started.';
+    }
+    if (l.includes('denied') || l.includes('permission')) {
+      return locale === 'he' ? 'אין הרשאה להצטרף לחדר זה.' : "You don't have permission to join that room.";
+    }
+    if (isNetworkError(e)) {
+      return locale === 'he' ? 'אין חיבור. נסו שוב.' : 'No connection. Please try again.';
+    }
+    return t(locale, 'home.join-error');
+  };
 
   const [mode, setMode] = useState<Mode | null>(null);
   const [name, setName] = useState('');
@@ -63,19 +94,27 @@ export default function Home() {
       const user = await signInAnonymouslyIdempotent();
       const deckSeed = Math.floor(Math.random() * 2 ** 31);
       const team = teamDraft(user.uid);
-      // Retry with a fresh code if the chosen one collides with an existing room.
-      for (let attempt = 0; attempt < 6; attempt++) {
+      // Retry a couple of times with a fresh code in case of a rare collision;
+      // unlimited blind retries just churn the network for no UX gain.
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
         const candidate = randomRoomCode(5);
         if (!isValidCode(candidate)) continue;
         try {
           await client.createRoom(candidate, team, defaultConfig, deckLang, deckSeed);
           navigate(`/room/${candidate}`);
           return;
-        } catch {
-          // collision or transient — try another code
+        } catch (err) {
+          lastErr = err; // collision or transient — try another code
         }
       }
-      setError(t(locale, 'home.create-error'));
+      setError(
+        isNetworkError(lastErr)
+          ? locale === 'he'
+            ? 'אין חיבור. נסו שוב.'
+            : 'No connection. Please try again.'
+          : t(locale, 'home.create-error'),
+      );
     } catch {
       setError(t(locale, 'home.create-error'));
     } finally {
@@ -107,8 +146,8 @@ export default function Home() {
       const user = await signInAnonymouslyIdempotent();
       await client.joinRoom(norm, teamDraft(user.uid));
       navigate(`/room/${norm}`);
-    } catch {
-      setError(t(locale, 'home.join-error'));
+    } catch (err) {
+      setError(joinErrorText(err));
       setBusy(false);
     }
   };

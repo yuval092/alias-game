@@ -54,6 +54,8 @@ export function isValidCode(code: string): boolean {
 export class RoomClient {
   private serverClockResolved = false;
   private serverClockWaiters: (() => void)[] = [];
+  /** `clientNow - serverNow` millis, delivered by `subscribeServerClock`. */
+  private serverOffsetMs = 0;
 
   private roomRef(code: string) {
     const norm = normalizeCode(code);
@@ -111,7 +113,9 @@ export class RoomClient {
 
     // Reducer-gating guards: don't let a direct write create a hostless phantom
     // room, start a 5-team game, or sneak a team in mid-game. (The security
-    // rules are the authoritative enforcement; this is defence-in-depth.)
+    // rules are the authoritative enforcement; this is defence-in-depth. The
+    // capacity check below is the ATOMIC one — this pre-read is only a fast
+    // fail for the common case, not the enforcement.)
     const existing = await this.getRoom(path);
     if (existing == null || !isRecord(existing)) {
       throw new Error(`Room "${path}" does not exist`);
@@ -122,21 +126,34 @@ export class RoomClient {
     }
     const cfg = isRecord(existing.config) ? existing.config : {};
     const maxTeams = typeof cfg.maxTeams === 'number' ? cfg.maxTeams : 4;
-    const presentCount = isRecord(existing.teams)
-      ? Object.keys(existing.teams).filter((id) => /^[A-Za-z0-9_-]+$/.test(id)).length
-      : 0;
-    if (presentCount >= maxTeams) {
-      throw new Error(`Room "${path}" is full`);
-    }
 
-    await update(ref(db, `rooms/${path}`), {
-      [`teams/${uid}/name`]: team.name,
-      [`teams/${uid}/color`]: team.color,
-      [`teams/${uid}/icon`]: team.icon,
-      [`teams/${uid}/pawnPos`]: 0,
-      [`teams/${uid}/present`]: true,
-      [`teams/${uid}/joinedAt`]: serverTimestamp(),
-      [`teams/${uid}/nextTurnStealing`]: false,
+    // JOIN + CAPACITY as a single atomic transaction. Counting `present:true`
+    // members (not every immortal team node) means departed teams never lock
+    // the room to new joiners, and two concurrent joiners can't both pass a
+    // read-then-write check and append over `maxTeams`. Aborting (throwing)
+    // rejects the transaction so the caller surfaces "room is full".
+    const teamsRef = ref(db, `rooms/${path}/teams`);
+    await runTransaction(teamsRef, (current: unknown) => {
+      const teams = isRecord(current) ? { ...current } : {};
+      const presentCount = Object.values(teams).filter(
+        (t): boolean => isRecord(t) && t.present === true,
+      ).length;
+      const mine = isRecord(teams[uid]) ? teams[uid] : null;
+      const rejoin = mine != null && mine.present === true;
+      if (!rejoin && presentCount >= maxTeams) {
+        throw new Error(`Room "${path}" is full`);
+      }
+      teams[uid] = {
+        ...(mine ?? {}),
+        name: team.name,
+        color: team.color,
+        icon: team.icon,
+        pawnPos: 0,
+        present: true,
+        joinedAt: serverTimestamp(),
+        nextTurnStealing: false,
+      };
+      return teams;
     });
 
     const orderRef = ref(db, `rooms/${path}/meta/order`);
@@ -147,35 +164,55 @@ export class RoomClient {
     });
   }
 
-  /** Marks a team absent and removes it from the turn order if present. */
+  /** Marks a team absent and, when permitted, removes it from the turn order. */
   async leaveRoom(code: string, uid: string): Promise<void> {
     const db = getDb();
     const path = normalizeCode(code);
     if (!VALID_CODE.test(path)) throw new Error(`Invalid room code: "${code}"`);
+    // `present:false` is the authoritative leave signal (capacity / auto-advance
+    // key on it), and it's the one write every team is allowed to make.
     await set(ref(db, `rooms/${path}/teams/${uid}/present`), false);
-    const orderRef = ref(db, `rooms/${path}/meta/order`);
-    await runTransaction(orderRef, (current: unknown) => {
-      const arr = Array.isArray(current) ? [...current] : [];
-      const idx = arr.indexOf(uid);
-      if (idx >= 0) arr.splice(idx, 1);
-      return arr;
-    });
+    // Order removal is host-only under the C-2 rules, so a non-host's removal
+    // transaction is denied server-side. Make it best-effort: a denied removal
+    // leaves the team marked absent (which is what matters); the host owns the
+    // order cleanup.
+    try {
+      const orderRef = ref(db, `rooms/${path}/meta/order`);
+      await runTransaction(orderRef, (current: unknown) => {
+        const arr = Array.isArray(current) ? [...current] : [];
+        const idx = arr.indexOf(uid);
+        if (idx >= 0) arr.splice(idx, 1);
+        return arr;
+      });
+    } catch {
+      // Non-host leave — order removal denied (host-only). Not fatal.
+    }
   }
 
   /**
-   * Deletes the entire room (`rooms/{code}` set to null) — the room-lifecycle
-   * counterpart to {@link createRoom}. RTDB rules restrict the delete to the
-   * room's HOST (`auth.uid === rooms/$code/meta/hostUid`), so a non-host call is
-   * denied server-side and a full-room cleanup can't be triggered by a stranger.
-   * Deleting an already-deleted (or never-created) room is a harmless no-op,
-   * which keeps repeated/concurrent calls race-safe and idempotent. `uid` is the
-   * caller's uid, passed so the host-only intent is explicit at the call site.
+   * Tombstones the room instead of deleting it, so a still-connected client's
+   * presence write can't re-create a partial, undeletable ghost room after the
+   * host ends it. We flip `meta/state` to `'ended'` (terminal) while KEEPING
+   * `meta/hostUid` and the other identifying fields, so `rooms/{code}` stays a
+   * valid, identifiable node that the rules
+   * can still gate on (e.g. `teams/$uid/present` writes) and that won't be
+   * "re-created" as a bare `teams` node by a stray presence write.
+   *
+   * RTDB rules restrict the underlying write to the room's HOST
+   * (`auth.uid === rooms/$code/meta/hostUid`, which this preserves), so a
+   * non-host call is denied server-side and cleanup can't be triggered by a
+   * stranger. Tombstoning an already-ended (or never-created) room is a
+   * harmless no-op, so repeated/concurrent calls stay race-safe and idempotent.
+   * `uid` is the caller's uid, passed so the host-only intent is explicit at
+   * the call site.
    */
   async deleteRoom(code: string, uid: string): Promise<void> {
     const path = normalizeCode(code);
     if (!VALID_CODE.test(path)) throw new Error(`Invalid room code: "${code}"`);
     if (uid == null) return;
-    await set(ref(getDb(), `rooms/${path}`), null);
+    await update(ref(getDb(), `rooms/${path}`), {
+      'meta/state': 'ended',
+    });
   }
 
   /** Marks presence on demand; the disconnect hook mirrors it to false. */
@@ -244,7 +281,8 @@ export class RoomClient {
     const off = onValue(clockRef, (snap) => {
       const v = snap.val();
       if (typeof v === 'number') {
-        cb(-v);
+        this.serverOffsetMs = -v;
+        cb(this.serverOffsetMs);
         if (!this.serverClockResolved) {
           this.serverClockResolved = true;
           for (const w of this.serverClockWaiters.splice(0)) w();
@@ -279,15 +317,23 @@ export class RoomClient {
    * concurrent writers clobber fewer fields.
    */
   async dispatch(code: string, state: GameState, action: Action, ctx: ReduceCtx): Promise<void> {
-    const next = reduce(state, action, ctx);
+    let next = reduce(state, action, ctx);
     if (next === state) return; // invalid / no-op action — nothing to persist
 
-    // Deadline-setting turns must not be baked on an unsynced local clock; wait
-    // for the server-clock sentinel (resolves within ~1s on connect) — the
-    // store is the authoritative fix for re-computing `now`, this clamps the
-    // rare pre-sync window.
-    if ((action.type === 'startGame' || action.type === 'advanceTurn') && !this.serverClockResolved) {
-      await this.waitForServerClock(2500);
+    // Deadline-setting turns must not be baked on an unsynced local clock. The
+    // reducer baked `endsAt` from the caller's `ctx.now`, which may still be
+    // the store's offset-0 wall clock. Wait for the server-clock sentinel
+    // (resolves within ~1s on connect — this clamps the rare pre-sync window),
+    // then re-run the reducer against the offset-adjusted server clock so the
+    // deadline we persist is correct even on a skewed device.
+    if (action.type === 'startGame' || action.type === 'advanceTurn') {
+      if (!this.serverClockResolved) await this.waitForServerClock(2500);
+      if (this.serverClockResolved) {
+        const serverNow = Date.now() - this.serverOffsetMs;
+        if (serverNow !== ctx.now) {
+          next = reduce(state, action, { ...ctx, now: serverNow });
+        }
+      }
     }
 
     const payload = diffPayload(toRTDB(state), toRTDB(next));

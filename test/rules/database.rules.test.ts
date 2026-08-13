@@ -336,9 +336,20 @@ describe.skipIf(!emulatorAvailable)('RTDB security rules', () => {
           lang: 'he',
           deckSource: 'bundled:he',
           deckSeed: 1,
-          order: [],
+          order: [TEAM_A],
         },
         config: { timerSec: 60, exactFinish: false, skipPenalty: true, firstWordNum: 1, boardSize: 20, stealingSpaces: [], maxTeams: 4 },
+        teams: {
+          [TEAM_A]: {
+            name: 'Alpha',
+            color: 'orange',
+            icon: '🦊',
+            pawnPos: 0,
+            present: true,
+            joinedAt: 123,
+            nextTurnStealing: false,
+          },
+        },
         turn: {
           teamId: TEAM_A,
           type: 'normal',
@@ -425,9 +436,12 @@ describe.skipIf(!emulatorAvailable)('RTDB security rules', () => {
   });
 
   // --------------------------------------------------------------------------
-  // REPRO 1 — joinRoom meta/order transaction (src/net/client.ts joinRoom)
+  // JoinRoom meta/order transaction (src/net/client.ts joinRoom):
+  // a non-host joiner may append ONLY itself to the order (the exact self-append
+  // shape). Full rewrites / emptying / reordering stay host-only (see the
+  // negative tests below).
   // --------------------------------------------------------------------------
-  it('REPRO FAIL: a joining (non-host) team can append itself to meta/order (joinRoom)', async () => {
+  it('a joining (non-host) team CAN append itself to meta/order (joinRoom)', async () => {
     // Room created by HOST; TEAM_A is already a member. OUTSIDER joins.
     await seedRoom({ state: 'lobby' });
     const joiner = acting(OUTSIDER);
@@ -446,8 +460,10 @@ describe.skipIf(!emulatorAvailable)('RTDB security rules', () => {
       }),
     ).resolves.toBeUndefined();
 
-    // the meta/order transaction (mirrors joinRoom's runTransaction) — appends self
-    // The joiner is NOT the host, so the current host-only rule denies this.
+    // the meta/order transaction (mirrors joinRoom's runTransaction) — appends
+    // exactly itself to the existing order. The member clause permits this
+    // precise self-append (one extra element, the new one === auth.uid), and no
+    // other non-host write shape.
     const orderRef = db.ref(`rooms/${CODE}/meta/order`);
     const result = await orderRef.transaction((current: unknown) => {
       const arr = Array.isArray(current) ? [...current] : [];
@@ -459,15 +475,32 @@ describe.skipIf(!emulatorAvailable)('RTDB security rules', () => {
     expect((await db.ref(`rooms/${CODE}/meta/order`).get()).val()).toEqual([TEAM_A, TEAM_B, OUTSIDER]);
   });
 
+  it('a non-host member CANNOT empty or reorder meta/order (order forgery is host-only)', async () => {
+    await seedRoom({ state: 'lobby' }); // order: [TEAM_A, TEAM_B]
+    const member = acting(TEAM_B).database();
+
+    // emptying the order bricks the game permanently (C-2) — must be denied
+    await expect(member.ref(`rooms/${CODE}/meta/order`).set([])).rejects.toThrow(/permission/i);
+    // dropping a team / arbitrary rewrite is a forgery — must be denied
+    await expect(member.ref(`rooms/${CODE}/meta/order`).set([TEAM_B, TEAM_A])).rejects.toThrow(/permission/i);
+    await expect(member.ref(`rooms/${CODE}/meta/order`).set([TEAM_A])).rejects.toThrow(/permission/i);
+
+    // the host can still rewrite the order wholesale
+    await expect(acting(HOST).database().ref(`rooms/${CODE}/meta/order`).set([TEAM_B, TEAM_A])).resolves.toBeUndefined();
+  });
+
   // --------------------------------------------------------------------------
-  // REPRO 2 — dispatch root update (src/net/client.ts dispatch via toRTDB)
+  // Host startGame dispatch (src/net/client.ts dispatch via toRTDB): a root
+  // multi-location update by the room host. The room-level ".write" authorises
+  // the host (auth.uid === meta/hostUid) for in-game writes, so the host's own
+  // startGame update() commits.
   // --------------------------------------------------------------------------
-  it('REPRO FAIL: host can start the game, a root-level multi-location update', async () => {
-    // Room created by HOST; TEAM_A joined. The DEEP ROOT ".write" is currently
-    // create-only ("!data.exists()"), so ANY in-game update() against the room
-    // root is denied — even the host's startGame dispatch. This mirrors the
-    // reported production error: `update at /rooms/NSZRN failed` right after the
-    // room was created (the host clicks Start, the joiner having just joined).
+  it('host can start the game via a root-level multi-location update (startGame)', async () => {
+    // Room created by HOST; TEAM_A joined. The host (auth.uid === meta/hostUid)
+    // is permitted to update the room subtree, so the startGame dispatch — one
+    // root "update()" containing meta/state, game/phase, the first turn and the
+    // pawn positions — commits. This regression-locks the historical
+    // `update at /rooms/NSZRN failed` start-of-game failure.
     const base = initialState({
       timerSec: 60,
       exactFinish: false,
@@ -501,6 +534,104 @@ describe.skipIf(!emulatorAvailable)('RTDB security rules', () => {
   });
 
   // --------------------------------------------------------------------------
+  // H-3 — the active team cannot forge results or freezes the game: bounded
+  // scoring fields, a real teamId, and no mid-game team registration.
+  // --------------------------------------------------------------------------
+  it('the active team cannot forge a win (turn.correct=9999) or write negative scores', async () => {
+    await seedRoom({ activeTeam: TEAM_A });
+    const a = acting(TEAM_A).database();
+
+    // self-declared win via a huge correct count — must be denied
+    await expect(a.ref(`rooms/${CODE}/turn/correct`).set(9999)).rejects.toThrow(/permission/i);
+    // negative scores (invert penalty accounting) — must be denied
+    await expect(a.ref(`rooms/${CODE}/turn/correct`).set(-5)).rejects.toThrow(/permission/i);
+    await expect(a.ref(`rooms/${CODE}/turn/mistakes`).set(-1)).rejects.toThrow(/permission/i);
+    await expect(a.ref(`rooms/${CODE}/turn/skips`).set(-1)).rejects.toThrow(/permission/i);
+    await expect(a.ref(`rooms/${CODE}/turn/awards/${TEAM_A}`).set(-3)).rejects.toThrow(/permission/i);
+
+    // legitimate in-range scoring still works
+    await expect(a.ref(`rooms/${CODE}/turn`).update({ correct: 1, mistakes: 0, skips: 0 })).resolves.toBeUndefined();
+  });
+
+  it('turn.teamId must be an existing team uid', async () => {
+    await seedRoom({ activeTeam: TEAM_A });
+    const a = acting(TEAM_A).database();
+    // repointing the turn to a uid that is not a member is denied
+    await expect(a.ref(`rooms/${CODE}/turn/teamId`).set(OUTSIDER)).rejects.toThrow(/permission/i);
+    // a valid existing team is fine
+    await expect(a.ref(`rooms/${CODE}/turn/teamId`).set(TEAM_B)).resolves.toBeUndefined();
+  });
+
+  it('a non-active member cannot delete the turn (which would freeze the room)', async () => {
+    await seedRoom({ activeTeam: TEAM_A });
+    // TEAM_B is not the active team, so it cannot null out the turn
+    await expect(acting(TEAM_B).database().ref(`rooms/${CODE}/turn`).set(null)).rejects.toThrow(/permission/i);
+  });
+
+  // --------------------------------------------------------------------------
+  // H-4 — team registration is lobby-only (prevents a mid-game self-registration
+  // / word-spy), and a fresh room cannot be fabricated from junk writes (M-1).
+  // --------------------------------------------------------------------------
+  it('teams can only be registered while the room is in the lobby (no mid-game spy)', async () => {
+    await seedRoom({ state: 'playing', activeTeam: TEAM_A });
+    // OUTSIDER tries to register a minimal team mid-game so it can read the word
+    await expect(
+      acting(OUTSIDER)
+        .database()
+        .ref(`rooms/${CODE}/teams/${OUTSIDER}`)
+        .set({ name: 'Spy', color: 'violet', icon: '👁', pawnPos: 0, present: true }),
+    ).rejects.toThrow(/permission/i);
+    // ...and in the lobby it is still allowed (the join path)
+    await seedRoom({ state: 'lobby' });
+    await expect(
+      acting(OUTSIDER)
+        .database()
+        .ref(`rooms/${CODE}/teams/${OUTSIDER}`)
+        .set({ name: 'Cee', color: 'violet', icon: '🐙', present: true, joinedAt: 99, nextTurnStealing: false, pawnPos: 0 }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('a junk write under a non-existent room code is denied (no code squatting)', async () => {
+    const snoop = acting(TEAM_A).database();
+    const dead = 'DEAD0';
+
+    // raw junk at the room root / unknown top-level keys
+    await expect(snoop.ref(`rooms/${dead}`).set({ junk: 'invader' })).rejects.toThrow(/permission/i);
+    // junk nested under a real top-level meta key that is not part of the schema
+    await expect(snoop.ref(`rooms/${dead}`).set({ meta: { evil: true } })).rejects.toThrow(/permission/i);
+    // junk under an unknown top-level key
+    await expect(snoop.ref(`rooms/${dead}`).set({ garbage: { deep: { nested: true } } })).rejects.toThrow(/permission/i);
+  });
+
+  // --------------------------------------------------------------------------
+  // H-1 — a deleted room cannot be resurrected by a lingering presence write.
+  // --------------------------------------------------------------------------
+  it('after the host deletes the room, a member\'s presence write cannot resurrect it', async () => {
+    await seedRoom({ state: 'playing', activeTeam: TEAM_A });
+
+    // host deletes the whole room
+    await acting(HOST).database().ref(`rooms/${CODE}`).set(null);
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      expect((await ctx.database().ref(`rooms/${CODE}`).get()).val()).toBeNull();
+    });
+
+    // a still-connected member's lingering presence write must be denied, so it
+    // cannot re-create a partial, undeletable ghost room
+    await expect(
+      acting(TEAM_B).database().ref(`rooms/${CODE}/teams/${TEAM_B}/present`).set(false),
+    ).rejects.toThrow(/permission/i);
+    // ...and even the host's own write cannot resurrect it
+    await expect(
+      acting(HOST).database().ref(`rooms/${CODE}/teams/${HOST}/present`).set(true),
+    ).rejects.toThrow(/permission/i);
+
+    // the room stays deleted
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      expect((await ctx.database().ref(`rooms/${CODE}`).get()).val()).toBeNull();
+    });
+  });
+
+  // --------------------------------------------------------------------------
   // Room deletion — a finished/unused room is cleaned up by its host only.
   // --------------------------------------------------------------------------
   it('a non-host member or stranger cannot delete the room', async () => {
@@ -531,6 +662,7 @@ describe.skipIf(!emulatorAvailable)('RTDB security rules', () => {
     await expect(acting(TEAM_B).database().ref(`rooms/${CODE}`).set(null)).rejects.toThrow(/permission/i);
     await expect(acting(OUTSIDER).database().ref(`rooms/${CODE}`).set(null)).rejects.toThrow(/permission/i);
   });
+
 });
 
 function boardSize(): number {

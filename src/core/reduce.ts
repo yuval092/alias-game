@@ -299,6 +299,15 @@ export function reduce(state: GameState, action: Action, ctx: ReduceCtx): GameSt
       if (!state.turn) return state;
       return doResolve(state, ctx);
     }
+    // Host escape hatch for the stall family: `result` can otherwise only be
+    // advanced by the next team and `timeoutSteal` only resolved by the
+    // explainer, so a dead/departed device leaves those phases stuck forever.
+    // `hostResolve` lets the host resolve the pending turn in either phase.
+    case 'hostResolve': {
+      if (state.phase !== 'result' && state.phase !== 'timeoutSteal') return state;
+      if (!state.turn) return state;
+      return doResolve(state, ctx);
+    }
     case 'advanceTurn': {
       if (state.phase !== 'result') return state;
       const turn = state.turn;

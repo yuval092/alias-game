@@ -88,23 +88,33 @@ export function toRTDB(state: GameState): Record<string, unknown> {
     payload[`teams/${tid}/nextTurnStealing`] = t.nextTurnStealing;
   }
 
-  if (state.turn === null) {
+  // The turn is serialized FIELD-WISE (dotted paths, never as a whole node) so
+  // `diffPayload` can diff each field independently. This closes the scoring-
+  // path concurrent-write race: a `wordCorrect` only writes the fields it
+  // changed (correct/cardIndex/currentWord) and can no longer last-write-win
+  // the entire `turn` node (which would resurrect an `endsAt`, `awards`, or an
+  // already-resolved word). `turn/awards` is also written per-team so an
+  // unchanged award isn't re-emitted each dispatch.
+  const turn = state.turn;
+  if (turn === null) {
+    // Whole-node turn deletion is expressed directly; `diffPayload` turns this
+    // into a `turn: null` write whenever a present turn goes null (and omits it
+    // when it was already null).
     payload.turn = null;
   } else {
-    const turn = state.turn;
-    payload.turn = {
-      teamId: turn.teamId,
-      type: turn.type,
-      spaceNumber: turn.spaceNumber,
-      cardIndex: turn.cardIndex,
-      correct: turn.correct,
-      mistakes: turn.mistakes,
-      skips: turn.skips,
-      awards: turn.awards,
-      currentWord: turn.currentWord,
-      currentResolved: turn.currentResolved,
-      endsAt: turn.endsAt,
-    };
+    payload['turn/teamId'] = turn.teamId;
+    payload['turn/type'] = turn.type;
+    payload['turn/spaceNumber'] = turn.spaceNumber;
+    payload['turn/cardIndex'] = turn.cardIndex;
+    payload['turn/correct'] = turn.correct;
+    payload['turn/mistakes'] = turn.mistakes;
+    payload['turn/skips'] = turn.skips;
+    payload['turn/currentWord'] = turn.currentWord;
+    payload['turn/currentResolved'] = turn.currentResolved;
+    payload['turn/endsAt'] = turn.endsAt;
+    for (const [tid, n] of Object.entries(turn.awards)) {
+      if (n > 0) payload[`turn/awards/${tid}`] = n;
+    }
   }
 
   return payload;
@@ -145,6 +155,27 @@ export function diffPayload(
       (nk) => nk === `teams/${id}` || nk.startsWith(`teams/${id}/`),
     );
     if (!hasField) out[`teams/${id}`] = null;
+  }
+
+  // Turn node deletion: when `next` no longer carries any `turn/*` fields (a
+  // game-over / resolve wiped the turn), emit `turn: null` to actually remove
+  // the node — otherwise a stale turn persists server-side. (Skipped when
+  // `next` still has a live turn.)
+  if (!Object.keys(next).some((k) => k.startsWith('turn/'))) {
+    // Only a REAL (non-null) prev turn needs deleting — a prev `turn: null`
+    // marker is not a live turn to clean up.
+    const hadTurn = Object.keys(prev).some((k) => k.startsWith('turn/'));
+    if (hadTurn && !('turn' in out)) out.turn = null;
+  } else {
+    // The turn survived but one or more per-team awards were removed (a resolve
+    // starts the next turn with a fresh, empty `awards` map). Emit `null` for
+    // the dropped entries so stale awards don't leak into the next turn.
+    for (const k of Object.keys(prev)) {
+      if (!/^turn\/awards\/[^/]+$/.test(k)) continue;
+      if (!(k in out) && !Object.keys(next).some((nk) => nk === k || nk.startsWith(`${k}/`))) {
+        out[k] = null;
+      }
+    }
   }
   return out;
 }
@@ -226,7 +257,9 @@ export function fromRTDB(snapshot: unknown): GameState {
     exactFinish: boolOr(cfg.exactFinish, base.config.exactFinish),
     skipPenalty: boolOr(cfg.skipPenalty, base.config.skipPenalty),
     firstWordNum: Math.min(8, Math.max(1, Math.floor(numOr(cfg.firstWordNum, base.config.firstWordNum)))),
-    boardSize: Math.max(0, Math.floor(numOr(cfg.boardSize, base.config.boardSize))),
+    // Cap the board at the reducer's maximum (200) so a corrupt / malicious
+    // snapshot can't drive `Array.from({length: boardSize+1})` OOM on a phone.
+    boardSize: Math.min(200, Math.max(0, Math.floor(numOr(cfg.boardSize, base.config.boardSize)))),
     stealingSpaces: Array.isArray(cfg.stealingSpaces)
       ? cfg.stealingSpaces.filter((n): n is number => typeof n === 'number')
       : base.config.stealingSpaces,

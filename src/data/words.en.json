@@ -350,12 +350,5 @@
   "yawn",
   "crawl",
   "shake",
-  "bounce",
-  "spin",
-  "melt",
-  "freeze",
-  "boil",
-  "sink",
-  "float",
-  "measure"
+  "bounce"
 ]
