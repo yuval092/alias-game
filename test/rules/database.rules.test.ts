@@ -4,6 +4,9 @@ import {
   initializeTestEnvironment,
   RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
+import { initialState, reduce, type GameState, type Team } from '../../src/core';
+import { toRTDB } from '../../src/net/serialize';
+import { getDeckWords } from '../../src/data/decks';
 
 /**
  * Emulator-backed tests for firebase/database.rules.json.
@@ -89,6 +92,39 @@ async function seedRoom(opts: { state?: string; activeTeam?: string; currentWord
           lastResult: null,
           timeoutWord: null,
         },
+      });
+  });
+}
+
+function makeTeam(id: string, name: string, color: Team['color'], pawnPos: number): Team {
+  return { id, name, color, icon: 'icon', pawnPos, present: true, nextTurnStealing: false };
+}
+
+/** Seed the DB with a canonical RTDB room matching the given `GameState`. */
+async function seedFromState(state: GameState) {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx
+      .database()
+      .ref(`rooms/${CODE}`)
+      .set({
+        meta: {
+          createdAt: 1,
+          hostUid: HOST,
+          state: state.phase === 'lobby' ? 'lobby' : state.phase === 'gameOver' ? 'ended' : 'playing',
+          lang: 'he',
+          deckSource: 'bundled:he',
+          deckSeed: state.deckSeed,
+          order: state.order,
+        },
+        config: state.config,
+        teams: Object.fromEntries(
+          Object.entries(state.teams).map(([id, t]) => [
+            id,
+            { name: t.name, color: t.color, icon: t.icon, pawnPos: t.pawnPos, present: t.present, joinedAt: 1, nextTurnStealing: t.nextTurnStealing },
+          ]),
+        ),
+        turn: state.turn,
+        game: { phase: state.phase, winner: state.winner, lastResult: state.lastResult, timeoutWord: state.timeoutWord },
       });
   });
 }
@@ -362,6 +398,106 @@ describe.skipIf(!emulatorAvailable)('RTDB security rules', () => {
     const snap = await db.ref(`rooms/${code}`).get();
     expect(snap.val().meta.hostUid).toBe(uid);
     expect(snap.val().teams[uid].pawnPos).toBe(0);
+  });
+
+  // --------------------------------------------------------------------------
+  // Security regression — the relaxed root ".write" must not let a member or a
+  // stranger hijack another room (host/meta stay with the host).
+  // --------------------------------------------------------------------------
+  it('a non-host member cannot overwrite the room/host via a root update', async () => {
+    await seedRoom();
+    const db = acting(TEAM_B).database();
+    // TEAM_B is a member but not the host: root-level updates stay denied, so
+    // it cannot repoint hostUid or end the game.
+    await expect(
+      db.ref(`rooms/${CODE}`).update({ 'meta/hostUid': TEAM_B, 'meta/state': 'ended' }),
+    ).rejects.toThrow(/permission/i);
+    await expect(db.ref(`rooms/${CODE}/meta/hostUid`).set(TEAM_B)).rejects.toThrow(/permission/i);
+  });
+
+  it('a stranger cannot hijack an existing room', async () => {
+    await seedRoom();
+    const db = acting(OUTSIDER).database();
+    await expect(
+      db.ref(`rooms/${CODE}`).set({ meta: { hostUid: OUTSIDER, state: 'lobby' } }),
+    ).rejects.toThrow(/permission/i);
+    await expect(db.ref(`rooms/${CODE}/meta/hostUid`).set(OUTSIDER)).rejects.toThrow(/permission/i);
+  });
+
+  // --------------------------------------------------------------------------
+  // REPRO 1 — joinRoom meta/order transaction (src/net/client.ts joinRoom)
+  // --------------------------------------------------------------------------
+  it('REPRO FAIL: a joining (non-host) team can append itself to meta/order (joinRoom)', async () => {
+    // Room created by HOST; TEAM_A is already a member. OUTSIDER joins.
+    await seedRoom({ state: 'lobby' });
+    const joiner = acting(OUTSIDER);
+    const db = joiner.database();
+
+    // the self-team write (mirrors joinRoom's first update) — expected to pass
+    await expect(
+      db.ref(`rooms/${CODE}/teams/${OUTSIDER}`).set({
+        name: 'Cee',
+        color: 'violet',
+        icon: '🐙',
+        present: true,
+        joinedAt: 99,
+        nextTurnStealing: false,
+        pawnPos: 0,
+      }),
+    ).resolves.toBeUndefined();
+
+    // the meta/order transaction (mirrors joinRoom's runTransaction) — appends self
+    // The joiner is NOT the host, so the current host-only rule denies this.
+    const orderRef = db.ref(`rooms/${CODE}/meta/order`);
+    const result = await orderRef.transaction((current: unknown) => {
+      const arr = Array.isArray(current) ? [...current] : [];
+      if (!arr.includes(OUTSIDER)) arr.push(OUTSIDER);
+      return arr;
+    });
+    expect(result.committed).toBe(true);
+    // the joiner appended only itself to the turn order
+    expect((await db.ref(`rooms/${CODE}/meta/order`).get()).val()).toEqual([TEAM_A, TEAM_B, OUTSIDER]);
+  });
+
+  // --------------------------------------------------------------------------
+  // REPRO 2 — dispatch root update (src/net/client.ts dispatch via toRTDB)
+  // --------------------------------------------------------------------------
+  it('REPRO FAIL: host can start the game, a root-level multi-location update', async () => {
+    // Room created by HOST; TEAM_A joined. The DEEP ROOT ".write" is currently
+    // create-only ("!data.exists()"), so ANY in-game update() against the room
+    // root is denied — even the host's startGame dispatch. This mirrors the
+    // reported production error: `update at /rooms/NSZRN failed` right after the
+    // room was created (the host clicks Start, the joiner having just joined).
+    const base = initialState({
+      timerSec: 60,
+      exactFinish: false,
+      skipPenalty: true,
+      firstWordNum: 1,
+      boardSize: 20,
+      stealingSpaces: [5, 12],
+      maxTeams: 4,
+    });
+    const state: GameState = {
+      ...base,
+      phase: 'lobby',
+      order: [HOST, TEAM_A],
+      teams: {
+        [HOST]: makeTeam(HOST, 'Host', 'orange', 0),
+        [TEAM_A]: makeTeam(TEAM_A, 'Alpha', 'blue', 0),
+      },
+      deckSeed: 1,
+    };
+    await seedFromState(state);
+
+    // Exactly the flat payload RoomClient.dispatch writes for startGame:
+    // toRTDB(reduce(state, {type:'startGame'})). It is one root "update".
+    const next = reduce(state, { type: 'startGame', deckSeed: 42 }, { now: Date.now(), deck: getDeckWords('he') });
+    expect(next).not.toBe(state); // the action really started the game
+    const payload = toRTDB(next);
+
+    const db = acting(HOST).database();
+    await expect(db.ref(`rooms/${CODE}`).update(payload)).resolves.toBeUndefined();
+    expect((await db.ref(`rooms/${CODE}/meta/state`).get()).val()).toBe('playing');
   });
 });
 

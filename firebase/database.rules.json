@@ -5,7 +5,7 @@
     "rooms": {
       "$room": {
         ".read": "auth != null && (data.child('meta/state').val() === 'lobby' || data.child('teams/'+auth.uid).exists())",
-        ".write": "auth != null && !data.exists()",
+        ".write": "auth != null && (!data.exists() || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val())",
         "meta": {
           "hostUid": {
             ".write": "!data.exists() && newData.isString() && auth.uid === newData.val()",
@@ -32,12 +32,13 @@
             ".validate": "newData.isNumber()"
           },
           "order": {
-            ".write": "auth.uid === data.parent().child('hostUid').val()",
+            ".write": "auth.uid === data.parent().child('hostUid').val() || (auth != null && data.exists() && root.child('rooms/'+$room+'/teams/'+auth.uid).exists())",
             ".validate": "!newData.isString() && !newData.isNumber() && !newData.isBoolean()"
           }
         },
         "config": {
-          ".write": "auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val() && root.child('rooms/'+$room+'/meta/state').val() === 'lobby'"
+          ".write": "auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val() && root.child('rooms/'+$room+'/meta/state').val() === 'lobby'",
+          ".validate": "!data.exists() || root.child('rooms/'+$room+'/meta/state').val() === 'lobby' || (newData.child('timerSec').val() === data.child('timerSec').val() && newData.child('exactFinish').val() === data.child('exactFinish').val() && newData.child('skipPenalty').val() === data.child('skipPenalty').val() && newData.child('firstWordNum').val() === data.child('firstWordNum').val() && newData.child('boardSize').val() === data.child('boardSize').val() && newData.child('maxTeams').val() === data.child('maxTeams').val())"
         },
         "deck": {
           ".write": "auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val() && root.child('rooms/'+$room+'/meta/state').val() === 'lobby'"
