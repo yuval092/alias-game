@@ -41,7 +41,7 @@
   --glow-team: 0 0 24px rgba(242, 163, 60, 0.35);
 
   /* type scale (fluid clamp sizes from PLAN §5.2) */
-  --s-word: clamp(64px, 20vw, 160px); /* current word            */
+  --s-word: clamp(38px, 12vw, 80px); /* current word            */
   --s-timer: clamp(72px, 24vw, 220px); /* shared (board) timer   */
   --s-timer-mini: clamp(24px, 6vw, 40px); /* explainer mini timer */
   --s-h1: clamp(28px, 6vw, 40px);
