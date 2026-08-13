@@ -1,0 +1,139 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$room": {
+        ".read": "auth != null && (data.child('meta/state').val() === 'lobby' || data.child('teams/'+auth.uid).exists())",
+        ".write": "auth != null && !data.exists()",
+        "meta": {
+          "hostUid": {
+            ".write": "!data.exists() && newData.isString() && auth.uid === newData.val()",
+            ".validate": "newData.isString()"
+          },
+          "createdAt": {
+            ".write": "!data.exists() && newData.isNumber()",
+            ".validate": "newData.isNumber()"
+          },
+          "state": {
+            ".write": "auth.uid === data.parent().child('hostUid').val()",
+            ".validate": "newData.val() === 'lobby' || newData.val() === 'playing' || newData.val() === 'ended'"
+          },
+          "lang": {
+            ".write": "auth.uid === data.parent().child('hostUid').val()",
+            ".validate": "newData.val() === 'he' || newData.val() === 'en'"
+          },
+          "deckSource": {
+            ".write": "auth.uid === data.parent().child('hostUid').val()",
+            ".validate": "newData.val() === 'bundled:he' || newData.val() === 'bundled:en' || newData.val() === 'custom'"
+          },
+          "deckSeed": {
+            ".write": "auth.uid === data.parent().child('hostUid').val()",
+            ".validate": "newData.isNumber()"
+          },
+          "order": {
+            ".write": "auth.uid === data.parent().child('hostUid').val()",
+            ".validate": "!newData.isString() && !newData.isNumber() && !newData.isBoolean()"
+          }
+        },
+        "config": {
+          ".write": "auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val() && root.child('rooms/'+$room+'/meta/state').val() === 'lobby'"
+        },
+        "deck": {
+          ".write": "auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val() && root.child('rooms/'+$room+'/meta/state').val() === 'lobby'"
+        },
+        "teams": {
+          "$uid": {
+            ".write": "!data.exists() && (auth.uid === $uid || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val())",
+            "name": {
+              ".write": "auth.uid === $uid || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val()",
+              ".validate": "newData.isString() && newData.val().length <= 24"
+            },
+            "color": {
+              ".write": "auth.uid === $uid || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val()",
+              ".validate": "newData.val() === 'orange' || newData.val() === 'blue' || newData.val() === 'teal' || newData.val() === 'violet'"
+            },
+            "icon": {
+              ".write": "auth.uid === $uid || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val()",
+              ".validate": "newData.isString() && newData.val().length <= 32"
+            },
+            "present": {
+              ".write": "auth.uid === $uid",
+              ".validate": "newData.isBoolean()"
+            },
+            "pawnPos": {
+              ".write": "auth.uid === root.child('rooms/'+$room+'/turn/teamId').val() || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val()",
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= root.child('rooms/'+$room+'/config/boardSize').val()"
+            },
+            "nextTurnStealing": {
+              ".write": "auth.uid === root.child('rooms/'+$room+'/turn/teamId').val() || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val()",
+              ".validate": "newData.isBoolean()"
+            },
+            "joinedAt": {
+              ".write": "auth.uid === $uid || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val()",
+              ".validate": "newData.isNumber()"
+            }
+          }
+        },
+        "turn": {
+          ".write": "auth.uid === data.child('teamId').val() || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val()",
+          "teamId": {
+            ".validate": "newData.isString()"
+          },
+          "type": {
+            ".validate": "newData.val() === 'normal' || newData.val() === 'stealing'"
+          },
+          "spaceNumber": {
+            ".validate": "newData.isNumber()"
+          },
+          "cardIndex": {
+            ".validate": "newData.isNumber()"
+          },
+          "correct": {
+            ".validate": "newData.isNumber()"
+          },
+          "mistakes": {
+            ".validate": "newData.isNumber()"
+          },
+          "skips": {
+            ".validate": "newData.isNumber()"
+          },
+          "awards": {
+            "$k": {
+              ".validate": "newData.isNumber()"
+            }
+          },
+          "currentWord": {
+            ".validate": "newData.val() === null || newData.isString()"
+          },
+          "currentResolved": {
+            ".validate": "newData.isBoolean()"
+          },
+          "endsAt": {
+            ".validate": "newData.val() === null || newData.isNumber()"
+          }
+        },
+        "game": {
+          ".write": "auth.uid === root.child('rooms/'+$room+'/turn/teamId').val() || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val()",
+          "phase": {
+            ".validate": "newData.val() === 'lobby' || newData.val() === 'explain' || newData.val() === 'timeoutSteal' || newData.val() === 'result' || newData.val() === 'gameOver'"
+          },
+          "winner": {
+            ".validate": "newData.val() === null || newData.isString()"
+          },
+          "lastResult": {
+            ".validate": "newData.val() === null || newData.hasChildren(['moved'])",
+            "moved": {
+              "$uid": {
+                ".validate": "newData.isNumber()"
+              }
+            }
+          },
+          "timeoutWord": {
+            ".validate": "newData.val() === null || newData.isString()"
+          }
+        }
+      }
+    }
+  }
+}

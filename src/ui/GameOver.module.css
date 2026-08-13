@@ -1,0 +1,13 @@
+.title {
+  font-size: var(--s-h1);
+  font-weight: 700;
+  text-align: center;
+  color: var(--accent);
+  margin-block: var(--sp-8);
+}
+
+.waiting {
+  color: var(--ink-dim);
+  text-align: center;
+  font-size: var(--s-body);
+}

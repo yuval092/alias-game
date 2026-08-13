@@ -1,0 +1,42 @@
+.title {
+  font-size: var(--s-h1);
+  font-weight: 700;
+  text-align: center;
+  color: var(--accent);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-btn);
+  padding: var(--sp-3) var(--sp-4);
+}
+
+.teamName {
+  flex: 1;
+  font-weight: 600;
+  font-size: 17px;
+}
+
+.delta {
+  font-size: var(--s-h2);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pos {
+  color: var(--ok);
+}
+
+.neg {
+  color: var(--danger);
+}

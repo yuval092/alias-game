@@ -1,0 +1,28 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+
+# test / coverage
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# env
+.env
+.env.*
+!.env.example
+
+# tooling
+*.tsbuildinfo
+.vite/
+
+# firebase
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+database-debug.log
+auth-debug.log
+ui-debug.log

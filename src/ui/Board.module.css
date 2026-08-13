@@ -1,0 +1,69 @@
+.board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: var(--sp-2);
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--sp-3);
+  max-height: 45vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  min-height: 46px;
+  border-radius: var(--r-sm);
+  background: var(--surface-hi);
+  border: 1px solid var(--line);
+}
+
+.steal {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-hi));
+}
+
+.start,
+.finish {
+  border-color: var(--ink-dim);
+}
+
+.num {
+  font-size: 11px;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.pawns {
+  display: flex;
+  position: absolute;
+  inset-inline: 2px;
+  bottom: 2px;
+  justify-content: center;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+
+.pawn {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  box-shadow: var(--shadow-1);
+}
+
+.activePawn {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

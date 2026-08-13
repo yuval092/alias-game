@@ -1,0 +1,24 @@
+.timer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.big {
+  font-size: var(--s-timer);
+}
+
+.mini {
+  font-size: var(--s-timer-mini);
+  font-weight: 600;
+}
+
+.low {
+  color: var(--accent);
+}
+
+.out {
+  color: var(--danger);
+}
