@@ -126,7 +126,7 @@ function RoomBody() {
   }, [state.phase]);
 
   return (
-    <>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       {error && (
         <div
           role="alert"
@@ -146,14 +146,30 @@ function RoomBody() {
           {error}
         </div>
       )}
+      <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+        {(() => {
+          switch (state.phase) {
+            case 'lobby':
+              return <Lobby />;
+            case 'explain':
+              return <GameScreen remaining={remaining} />;
+            case 'timeoutSteal':
+              return <TimeoutSteal />;
+            case 'result':
+              return <Result />;
+            case 'gameOver':
+              return <GameOver />;
+            default:
+              return <Lobby />;
+          }
+        })()}
+      </div>
+      {/* Host admin bar during a turn. Kept in normal flow (below the game
+          screen) rather than a fixed bottom overlay so it never covers the
+          active explainer's Correct / Skip scoring buttons. */}
       {amHost && state.phase === 'explain' && (
         <div
           style={{
-            position: 'fixed',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            zIndex: 10,
             display: 'flex',
             gap: 'var(--sp-2)',
             padding: 'var(--sp-3)',
@@ -176,22 +192,6 @@ function RoomBody() {
           </button>
         </div>
       )}
-      {(() => {
-        switch (state.phase) {
-          case 'lobby':
-            return <Lobby />;
-          case 'explain':
-            return <GameScreen remaining={remaining} />;
-          case 'timeoutSteal':
-            return <TimeoutSteal />;
-          case 'result':
-            return <Result />;
-          case 'gameOver':
-            return <GameOver />;
-          default:
-            return <Lobby />;
-        }
-      })()}
-    </>
+    </div>
   );
 }

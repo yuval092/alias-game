@@ -37,7 +37,9 @@ test.describe('Alias multiplayer room flow', () => {
       // and explains: a word card + Correct/Skip buttons.
       await expect(host.getByText('You are explaining')).toBeVisible();
       await expect(host.getByRole('button', { name: 'Correct' })).toBeVisible();
-      await expect(host.getByRole('button', { name: 'Skip' })).toBeVisible();
+      // exact: the host also has a "Skip stuck turn" toolbar button whose label
+      // contains "Skip"; we want the word-card Skip scoring button.
+      await expect(host.getByRole('button', { name: 'Skip', exact: true })).toBeVisible();
 
       // The guest is a spectator: shared board + countdown, but NO word card
       // or scoring buttons.
@@ -89,10 +91,12 @@ test.describe('Alias multiplayer room flow', () => {
       await expect(host.getByText('Turn result')).toBeVisible();
       await expect(host.getByText('+1', { exact: true })).toBeVisible();
 
-      // Continue -> next team's turn; the host is now a spectator with the
-      // shared board, where Alpha's pawn has advanced to position 1. Assert the
-      // cell IS position 1 (text "1" + pawn, i.e. NOT a two-digit cell 10–19).
-      await host.getByRole('button', { name: 'Continue', exact: true }).click();
+      // Continue is gated to the NEXT team (Beta = guest), not the host: the
+      // host just finished explaining, so only the guest sees the Continue
+      // button. Clicking it starts Beta's turn; the host is now a spectator with
+      // the shared board, where Alpha's pawn has advanced to position 1. Assert
+      // the cell IS position 1 (text "1" + pawn, i.e. NOT a two-digit cell 10–19).
+      await guest.getByRole('button', { name: 'Continue', exact: true }).click();
       await expect(pawnCell(host, 'Alpha')).toHaveText(/^1\D/);
     } finally {
       await hostCtx.close();

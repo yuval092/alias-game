@@ -7,6 +7,11 @@ export default defineConfig({
   // mobile projects.
   fullyParallel: false,
   workers: 1,
+  // A single turn here plays out the full flow (join + score + ~10s timer +
+  // timeout-steal award + continue + pawn move), and each phase does a few RTDB
+  // round-trips against the local emulator. The Playwright default (30s) is too
+  // tight for that on slower runners/CI, so give each test a comfortable window.
+  testTimeout: 60_000,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? 'github' : 'list',
