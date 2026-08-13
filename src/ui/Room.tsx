@@ -5,11 +5,14 @@ import type { DeckLang } from '../data/decks';
 import { signInAnonymouslyIdempotent } from '../net/firebase';
 import { RoomClient, normalizeCode } from '../net/client';
 import { vibrate } from './theme';
+import { useLocale } from './useLocale';
+import { t } from '../i18n';
 import Lobby from './Lobby';
 import GameScreen from './GameScreen';
 import TimeoutSteal from './TimeoutSteal';
 import Result from './Result';
 import GameOver from './GameOver';
+import common from './common.module.css';
 import styles from './Room.module.css';
 
 /**
@@ -25,6 +28,9 @@ export default function Room() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    // Navigating between rooms reuses this component instance; drop to the
+    // loading state so the previous room never renders under the new URL.
+    setReady(false);
     let disposed = false;
     (async () => {
       try {
@@ -59,12 +65,15 @@ export default function Room() {
     );
   }
 
-  return <RoomBody />;
+  // key by room so each room gets a fresh RoomBody (fresh refs, no stale expiry).
+  return <RoomBody key={norm} />;
 }
 
 function RoomBody() {
-  const { state, myUid, dispatch } = useGame();
+  const { state, myUid, dispatch, hostUid, error } = useGame();
   const remaining = useRemainingSeconds();
+  const locale = useLocale();
+  const amHost = hostUid != null && hostUid.length > 0 && hostUid === myUid;
 
   const turn = state.turn;
   const turnKey = turn && turn.endsAt != null ? `${turn.teamId}|${turn.endsAt}` : null;
@@ -93,18 +102,73 @@ function RoomBody() {
     prevPhase.current = state.phase;
   }, [state.phase]);
 
-  switch (state.phase) {
-    case 'lobby':
-      return <Lobby />;
-    case 'explain':
-      return <GameScreen />;
-    case 'timeoutSteal':
-      return <TimeoutSteal />;
-    case 'result':
-      return <Result />;
-    case 'gameOver':
-      return <GameOver />;
-    default:
-      return <Lobby />;
-  }
+  return (
+    <>
+      {error && (
+        <div
+          role="alert"
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            zIndex: 10,
+            padding: 'var(--sp-2) var(--sp-4)',
+            background: 'var(--danger, #FF5040)',
+            color: '#fff',
+            fontSize: 13,
+            textAlign: 'center',
+          }}
+        >
+          {error}
+        </div>
+      )}
+      {amHost && state.phase === 'explain' && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            zIndex: 10,
+            display: 'flex',
+            gap: 'var(--sp-2)',
+            padding: 'var(--sp-3)',
+            background: 'var(--surface, #2A2624)',
+          }}
+        >
+          <button
+            className={`${common.btn} ${common.btnSecondary}`}
+            style={{ flex: 1 }}
+            onClick={() => void dispatch({ type: 'endTurnEarly' })}
+          >
+            {t(locale, 'host.skip-turn')}
+          </button>
+          <button
+            className={`${common.btn} ${common.btnDanger}`}
+            style={{ flex: 1 }}
+            onClick={() => void dispatch({ type: 'endGame' })}
+          >
+            {t(locale, 'host.end-game')}
+          </button>
+        </div>
+      )}
+      {(() => {
+        switch (state.phase) {
+          case 'lobby':
+            return <Lobby />;
+          case 'explain':
+            return <GameScreen remaining={remaining} />;
+          case 'timeoutSteal':
+            return <TimeoutSteal />;
+          case 'result':
+            return <Result />;
+          case 'gameOver':
+            return <GameOver />;
+          default:
+            return <Lobby />;
+        }
+      })()}
+    </>
+  );
 }

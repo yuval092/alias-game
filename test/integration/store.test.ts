@@ -127,6 +127,25 @@ describe('GameStore', () => {
     expect(start.ctx.now).toBe(NOW);
   });
 
+  it('reverts optimistic state and surfaces an error when a write is rejected (C3)', async () => {
+    class RejectingClient extends FakeClient {
+      async dispatch(): Promise<void> {
+        throw new Error('permission denied');
+      }
+    }
+    const store = makeStore(new RejectingClient());
+
+    // joinTeam applies optimistically, then the rejection rolls it back.
+    await expect(
+      store.dispatch({ type: 'joinTeam', team: team('a', 'orange') }),
+    ).rejects.toThrow('permission denied');
+
+    // The phantom optimistic state is gone and the error is surfaced.
+    expect(store.getSnapshot().error).toBe('permission denied');
+    expect(store.getSnapshot().state.teams.a).toBeUndefined();
+    expect(store.getSnapshot().state.order).toEqual([]);
+  });
+
   it('updates the deck when deckSeed changes but keeps it stable otherwise', async () => {
     const fake = new FakeClient();
     const store = makeStore(fake);

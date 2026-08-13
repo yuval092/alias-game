@@ -37,8 +37,8 @@ export function movePawn(
   let crossedStealing = false;
   const lo = Math.min(from, to);
   const hi = Math.max(from, to);
-  for (let p = lo + 1; p <= hi; p++) {
-    // Exclude the starting space, include the landing space.
+  for (let p = lo; p <= hi; p++) {
+    // Exclude the departure space, include the landing space (both directions).
     if (p !== from && isStealingSpace(p, config.stealingSpaces)) {
       crossedStealing = true;
       break;

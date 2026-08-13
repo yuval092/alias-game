@@ -71,6 +71,15 @@ describe('movePawn', () => {
     expect(movePawn(3, -3, { ...cfg, stealingSpaces: [3] }).crossedStealing).toBe(false);
   });
 
+  it('detects landing ON a stealing space when moving backward (M2)', () => {
+    const c = { ...cfg, stealingSpaces: [2] };
+    // from 4 back by 2 lands exactly on stealing space 2.
+    expect(movePawn(4, -2, c).to).toBe(2);
+    expect(movePawn(4, -2, c).crossedStealing).toBe(true);
+    // landing on a non-stealing space, still crossing one in between.
+    expect(movePawn(5, -4, { ...cfg, stealingSpaces: [3] }).crossedStealing).toBe(true);
+  });
+
   it('no movement does not cross anything', () => {
     expect(movePawn(5, 0, cfg).crossedStealing).toBe(false);
     expect(movePawn(5, 0, cfg).to).toBe(5);

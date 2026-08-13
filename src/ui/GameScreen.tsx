@@ -1,5 +1,6 @@
+import { useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { useGame, useRemainingSeconds } from '../store/gameStore';
+import { useGame } from '../store/gameStore';
 import { wordAt } from '../core';
 import type { Team } from '../core';
 import { t } from '../i18n';
@@ -9,13 +10,26 @@ import { useLocale } from './useLocale';
 import common from './common.module.css';
 import styles from './GameScreen.module.css';
 
+/** Lock that swallows rapid duplicate taps on a scoring button (PLAN §5.2:
+ * 250 ms post-tap lock) so a double-fire can't score one word twice. */
+function useTapLock(ms: number): () => boolean {
+  const last = useRef(0);
+  return useCallback(() => {
+    const now = Date.now();
+    if (now - last.current < ms) return true; // locked — ignore this tap
+    last.current = now;
+    return false;
+  }, [ms]);
+}
+
 /** The "explain" phase. The active team's device shows the word card + score
  * buttons (or award buttons on a stealing turn); every other device shows the
- * shared board + large countdown. */
-export default function GameScreen() {
+ * shared board + large countdown. `remaining` is owned by the Room container so
+ * only one countdown timer runs. */
+export default function GameScreen({ remaining }: { remaining: number }) {
   const { state, deck, myUid, dispatch } = useGame();
-  const remaining = useRemainingSeconds();
   const locale = useLocale();
+  const locked = useTapLock(250);
   const turn = state.turn;
   if (!turn) return null;
 
@@ -49,13 +63,19 @@ export default function GameScreen() {
           >
             <button
               className={`${common.btn} ${styles.correct}`}
-              onClick={() => void dispatch({ type: 'wordCorrect' })}
+              onClick={() => {
+                if (locked()) return;
+                void dispatch({ type: 'wordCorrect' });
+              }}
             >
               {t(locale, 'game.correct')}
             </button>
             <button
               className={`${common.btn} ${styles.skip}`}
-              onClick={() => void dispatch({ type: 'wordSkip' })}
+              onClick={() => {
+                if (locked()) return;
+                void dispatch({ type: 'wordSkip' });
+              }}
             >
               {t(locale, 'game.skip')}
             </button>
@@ -154,6 +174,7 @@ function SpectatorView({
 function AwardControls({ otherTeamIds }: { otherTeamIds: string[] }) {
   const { state, dispatch } = useGame();
   const locale = useLocale();
+  const locked = useTapLock(250);
   return (
     <motion.div className={styles.award} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <div className={styles.awardTitle}>{t(locale, 'game.who-got-it')}</div>
@@ -165,7 +186,10 @@ function AwardControls({ otherTeamIds }: { otherTeamIds: string[] }) {
             <button
               key={id}
               className={`${common.btn} ${common.btnSecondary}`}
-              onClick={() => void dispatch({ type: 'stealWordCorrect', winnerId: id })}
+              onClick={() => {
+                if (locked()) return;
+                void dispatch({ type: 'stealWordCorrect', winnerId: id });
+              }}
             >
               {team.name}
             </button>
@@ -173,7 +197,10 @@ function AwardControls({ otherTeamIds }: { otherTeamIds: string[] }) {
         })}
         <button
           className={`${common.btn} ${common.btnDanger}`}
-          onClick={() => void dispatch({ type: 'stealWordNone' })}
+          onClick={() => {
+            if (locked()) return;
+            void dispatch({ type: 'stealWordNone' });
+          }}
         >
           {t(locale, 'game.no-one')}
         </button>

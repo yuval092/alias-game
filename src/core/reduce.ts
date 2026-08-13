@@ -31,9 +31,9 @@ function isValidConfigField(key: keyof Config, value: unknown): boolean {
     case 'firstWordNum':
       return typeof value === 'number' && value >= 1 && value <= 8 && Number.isInteger(value);
     case 'timerSec':
-      return typeof value === 'number' && value > 0;
+      return typeof value === 'number' && value > 0 && value <= 3600;
     case 'boardSize':
-      return typeof value === 'number' && value > 0 && Number.isInteger(value);
+      return typeof value === 'number' && value > 0 && value <= 200 && Number.isInteger(value);
     case 'maxTeams':
       return typeof value === 'number' && value >= 2 && value <= 8 && Number.isInteger(value);
     case 'stealingSpaces':
@@ -60,7 +60,7 @@ function advanceTurnWord(
  * win check, and either declare a winner or advance to the next team's turn
  * (phase -> 'result').
  */
-function doResolve(state: GameState): GameState {
+function doResolve(state: GameState, ctx: ReduceCtx): GameState {
   const turn = state.turn;
   if (!turn) return state;
   const config = state.config;
@@ -132,7 +132,7 @@ function doResolve(state: GameState): GameState {
     awards: {},
     currentWord: null,
     currentResolved: false,
-    endsAt: null,
+    endsAt: ctx.now + state.config.timerSec * 1000, // stealing turns need a real deadline too
   };
   teams[next] = { ...nextTeam, nextTurnStealing: false };
 
@@ -181,6 +181,7 @@ export function reduce(state: GameState, action: Action, ctx: ReduceCtx): GameSt
     case 'startGame': {
       if (state.phase !== 'lobby') return state;
       if (state.order.length < 2) return state;
+      if (ctx.deck.length < 8) return state; // a playable deck needs at least one 8-word card
       const first = state.order[0];
       const spaceNumber = spaceNumberAt(0, state.config.firstWordNum);
       const turn: TurnState = {
@@ -211,6 +212,7 @@ export function reduce(state: GameState, action: Action, ctx: ReduceCtx): GameSt
       const turn = state.turn;
       if (!turn || turn.type !== 'normal') return state;
       if (turn.currentWord === null) return state;
+      if (turn.currentResolved) return state; // current word already resolved — no double-award
       const { cardIndex, currentWord } = advanceTurnWord(turn, ctx.deck);
       return {
         ...state,
@@ -222,6 +224,7 @@ export function reduce(state: GameState, action: Action, ctx: ReduceCtx): GameSt
       const turn = state.turn;
       if (!turn || turn.type !== 'normal') return state;
       if (turn.currentWord === null) return state;
+      if (turn.currentResolved) return state; // current word already resolved — no double-award
       const { cardIndex, currentWord } = advanceTurnWord(turn, ctx.deck);
       return {
         ...state,
@@ -234,6 +237,7 @@ export function reduce(state: GameState, action: Action, ctx: ReduceCtx): GameSt
       if (!turn || turn.type !== 'stealing') return state;
       if (!state.teams[action.winnerId]) return state;
       if (turn.currentWord === null) return state;
+      if (turn.currentResolved) return state; // current word already resolved — no double-award
       const { cardIndex, currentWord } = advanceTurnWord(turn, ctx.deck);
       return {
         ...state,
@@ -251,6 +255,7 @@ export function reduce(state: GameState, action: Action, ctx: ReduceCtx): GameSt
       const turn = state.turn;
       if (!turn || turn.type !== 'stealing') return state;
       if (turn.currentWord === null) return state;
+      if (turn.currentResolved) return state; // current word already resolved — no double-award
       const { cardIndex, currentWord } = advanceTurnWord(turn, ctx.deck);
       return {
         ...state,
@@ -268,13 +273,13 @@ export function reduce(state: GameState, action: Action, ctx: ReduceCtx): GameSt
             ...state,
             phase: 'timeoutSteal',
             timeoutWord: turn.currentWord,
-            turn: { ...turn, currentWord: null },
+            turn: { ...turn, currentWord: null, currentResolved: true },
           };
         }
-        return doResolve(state);
+        return doResolve(state, ctx);
       }
       // stealing turn: expiry simply resolves (an open word is unawarded).
-      return doResolve(state);
+      return doResolve(state, ctx);
     }
     case 'timeoutAward': {
       if (state.phase !== 'timeoutSteal') return state;
@@ -286,19 +291,19 @@ export function reduce(state: GameState, action: Action, ctx: ReduceCtx): GameSt
           turn = { ...turn, awards: { ...turn.awards, [winnerId]: (turn.awards[winnerId] ?? 0) + 1 } };
         }
       }
-      return doResolve({ ...state, turn, timeoutWord: null });
+      return doResolve({ ...state, turn, timeoutWord: null }, ctx);
     }
     case 'resolve':
     case 'endTurnEarly': {
       if (state.phase !== 'explain') return state;
       if (!state.turn) return state;
-      return doResolve(state);
+      return doResolve(state, ctx);
     }
     case 'advanceTurn': {
       if (state.phase !== 'result') return state;
       const turn = state.turn;
       if (!turn) return state;
-      const endsAt = turn.type === 'normal' ? ctx.now + state.config.timerSec * 1000 : turn.endsAt;
+      const endsAt = ctx.now + state.config.timerSec * 1000; // both turn types get a fresh deadline
       return {
         ...state,
         turn: {

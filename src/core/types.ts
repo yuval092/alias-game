@@ -34,7 +34,7 @@ export interface TurnState {
   awards: Record<TeamId, number>; // stealing turns only (and timeout-steal awards on normal turns)
   currentWord: string | null;
   currentResolved: boolean;
-  endsAt: number | null; // absolute epoch ms (normal turns only)
+  endsAt: number | null; // absolute epoch ms (every turn has a deadline)
 }
 
 export interface GameState {

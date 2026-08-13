@@ -94,6 +94,11 @@ export const he: Record<Key, Message> = {
       other: 'זז {n} משבצות',
     }),
   'result.turn-result': 'תוצאת התור',
+  'result.waiting-for-team': 'ממתינים ש{team} ימשיך…',
+
+  // host controls
+  'host.skip-turn': 'דלג על תור תקוע',
+  'host.end-game': 'סיים משחק',
   'game-over.wins': ({ params }) => `${params.team} ניצחו!`,
   'game-over.play-again': 'שחק שוב',
   'game-over.waiting-host': 'ממתינים שהמנחה ישחק שוב…',

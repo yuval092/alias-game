@@ -121,6 +121,17 @@ describe('lobby', () => {
     expect(s.phase).toBe('lobby');
   });
 
+  it('startGame with fewer than 8 words is a no-op (unscoreable deck)', () => {
+    const c = ct([]);
+    let s = initialState({ ...BASE_CONFIG });
+    s = joinAll(s, ['a', 'b'], c);
+    // Empty deck -> rejected.
+    expect(reduce(s, { type: 'startGame', deckSeed: 1 }, c)).toBe(s);
+    // Undersized (7 words) -> rejected too.
+    const c7 = ct(Array.from({ length: 7 }, (_, i) => `w${i}`));
+    expect(reduce(s, { type: 'startGame', deckSeed: 1 }, c7)).toBe(s);
+  });
+
   it('startGame initializes the first turn', () => {
     const c = ct();
     let s = initialState({ ...BASE_CONFIG, timerSec: 90, firstWordNum: 4 });
@@ -220,6 +231,26 @@ describe('stealing turn flow', () => {
     expect(s.teams.a.pawnPos).toBe(1);
     expect(s.phase).toBe('result');
   });
+
+  it('a stealing turn gets a real deadline so it can expire (C2)', () => {
+    const c = ct();
+    // Reach a genuine stealing turn through the full state machine.
+    let s = initialState({ ...BASE_CONFIG, stealingSpaces: [1] });
+    s = joinAll(s, ['a', 'b'], c);
+    s = start(s, c);
+    s = { ...s, turn: { ...s.turn!, correct: 2 } };
+    s = reduce(s, { type: 'resolve' }, c); // a crosses -> flagged; next is b, phase result
+    s = reduce(s, { type: 'advanceTurn' }, c); // b explains
+    s = reduce(s, { type: 'resolve' }, c); // b moves 0 -> next is a (stealing), phase result
+    s = reduce(s, { type: 'advanceTurn' }, c); // a stealing, explain
+
+    expect(s.turn!.type).toBe('stealing');
+    // It must carry an absolute deadline, like a normal turn.
+    expect(s.turn!.endsAt).not.toBeNull();
+    // And it must expire into a resolved result rather than soft-lock forever.
+    const s2 = reduce(s, { type: 'timerExpired' }, ct(DECK, s.turn!.endsAt! + 1));
+    expect(s2.phase).toBe('result');
+  });
 });
 
 describe('timer', () => {
@@ -244,11 +275,9 @@ describe('timer', () => {
   });
 
   it('timerExpired with no open word resolves', () => {
-    const c = ct([], NOW);
-    let s = initialState({ ...BASE_CONFIG });
-    s = joinAll(s, ['a', 'b'], c);
-    s = start(s, c); // empty deck -> currentWord null
-    const s2 = reduce(s, { type: 'timerExpired' }, ct([], NOW + 100_000));
+    let s = setup();
+    s = { ...s, turn: { ...s.turn!, currentWord: null } }; // no open word mid-turn
+    const s2 = reduce(s, { type: 'timerExpired' }, ct(DECK, NOW + 100_000));
     expect(s2.phase).toBe('result');
   });
 

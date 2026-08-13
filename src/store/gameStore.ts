@@ -29,6 +29,8 @@ export interface GameStoreSnapshot {
   roomCode: string;
   /** uid of the room creator (host), surfaced so the lobby can gate host-only UI. */
   hostUid: string;
+  /** Last dispatch-level error (e.g. a rejected network write), or null. */
+  error: string | null;
 }
 
 /** Minimal client surface the store depends on (so tests inject a fake). */
@@ -73,6 +75,7 @@ export class GameStore {
   private clockOffset: number;
   private state: GameState;
   private meta: RoomMeta;
+  private errorMsg: string | null = null;
 
   /** Unshuffled source words + the current shuffled deck/derivation key. */
   private sourceWords: string[];
@@ -138,6 +141,7 @@ export class GameStore {
       lang: this.lang,
       roomCode: this.roomCode,
       hostUid: this.meta.hostUid ?? '',
+      error: this.errorMsg,
     };
   }
 
@@ -189,10 +193,22 @@ export class GameStore {
     const prev = this.state;
     this.state = next;
     this.recomputeDeck(this.state.deckSeed);
+    this.errorMsg = null;
     this.snapshot = this.makeSnapshot();
     this.emit();
 
-    return this.client.dispatch(this.roomCode, prev, action, ctx);
+    // Optimistic apply, then persist. If the write is rejected (rules, network,
+    // token expiry) the local state is rolled back so this phone doesn't keep
+    // playing a phantom state that diverges from the room, and the error is
+    // surfaced to the UI via the snapshot.
+    return this.client.dispatch(this.roomCode, prev, action, ctx).catch((err: unknown) => {
+      this.state = prev;
+      this.recomputeDeck(prev.deckSeed);
+      this.errorMsg = err instanceof Error ? err.message : String(err);
+      this.snapshot = this.makeSnapshot();
+      this.emit();
+      throw err; // let the caller observe the failure too
+    });
   }
 
   /** Subscribes to snapshot changes. Returns an unsubscribe function. */
@@ -264,9 +280,16 @@ export function useRemainingSeconds(): number {
   // Re-render whenever the turn changes.
   useSyncExternalStore(store.subscribe, () => store.getSnapshot().state);
   const [tickNow, setTickNow] = useState(() => store.now());
+  const snapshot = store.getSnapshot();
+  const phase = snapshot.state.phase;
+  const turn = snapshot.state.turn;
+  // Only tick while a turn has a live deadline (explain phase); stop in lobby,
+  // result, timeoutSteal and gameOver so the 1 Hz timer isn't running forever.
+  const ticking = phase === 'explain' && !!turn && turn.endsAt != null;
   useEffect(() => {
+    if (!ticking) return;
     const id = setInterval(() => setTickNow(store.now()), 1000);
     return () => clearInterval(id);
-  }, [store]);
+  }, [store, ticking]);
   return remainingSeconds(store.getSnapshot().state.turn, tickNow);
 }

@@ -27,9 +27,13 @@ export default function TimeoutSteal() {
         {t(locale, 'game.times-up')}
       </motion.h1>
 
-      <div className={styles.wordCard}>
-        <span className={styles.word}>{openWord ?? ''}</span>
-      </div>
+      {/* The open word is secret — only the explaining team's device shows it,
+          matching the rest of the game's trust model. */}
+      {amExplainer && (
+        <div className={styles.wordCard}>
+          <span className={styles.word}>{openWord ?? ''}</span>
+        </div>
+      )}
 
       {amExplainer ? (
         <div className={styles.award}>

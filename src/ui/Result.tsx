@@ -11,6 +11,10 @@ export default function Result() {
   const { state, myUid, dispatch } = useGame();
   const locale = useLocale();
   const moved = state.lastResult?.moved ?? {};
+  // The pending turn belongs to the next team — only they (or the host) advance.
+  const nextTeamId = state.turn?.teamId ?? null;
+  const amNext = nextTeamId === myUid;
+  const nextTeam = nextTeamId ? state.teams[nextTeamId] : undefined;
 
   const entries = state.order
     .map((id) => ({ team: state.teams[id], delta: moved[id] ?? 0 }))
@@ -42,12 +46,18 @@ export default function Result() {
         ))}
       </div>
 
-      <button
-        className={`${common.btn} ${common.btnPrimary}`}
-        onClick={() => void dispatch({ type: 'advanceTurn' })}
-      >
-        {t(locale, 'team.continue')}
-      </button>
+      {amNext ? (
+        <button
+          className={`${common.btn} ${common.btnPrimary}`}
+          onClick={() => void dispatch({ type: 'advanceTurn' })}
+        >
+          {t(locale, 'team.continue')}
+        </button>
+      ) : (
+        <p style={{ textAlign: 'center', color: 'var(--ink-muted)', margin: 0 }}>
+          {t(locale, 'result.waiting-for-team', { team: nextTeam?.name ?? '' })}
+        </p>
+      )}
     </div>
   );
 }
