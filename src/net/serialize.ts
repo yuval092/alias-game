@@ -16,6 +16,7 @@
 import type { GameState, Team, TurnState, Phase, TeamColor } from '../core';
 import { initialState } from '../core';
 import type { DeckLang } from '../data/decks';
+import { z } from 'zod';
 
 export type DeckSource = 'bundled:he' | 'bundled:en' | 'custom';
 
@@ -114,6 +115,40 @@ export function teamIds(state: GameState): string[] {
   return Object.keys(state.teams);
 }
 
+/**
+ * Reduces two `toRTDB` payloads — the previous and the next state — to the
+ * minimal flat set of dotted paths that actually changed. A dispatch therefore
+ * writes ONLY what it changed, never `meta/*` or `config` when they are
+ * unchanged. This keeps non-host scoring actions (which must not touch the
+ * host-only `meta`/`config` paths) and shrinks the last-write-wins window when
+ * two clients write concurrently.
+ *
+ * A team present in `prev` but absent in `next` (a `leaveTeam`) is emitted as
+ * `teams/{id}: null` so RTDB deletes the departed node.
+ */
+export function diffPayload(
+  prev: Record<string, unknown>,
+  next: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(next)) {
+    if (!(k in prev) || prev[k] !== next[k]) out[k] = next[k];
+  }
+  // Deletions: any team in `prev` that no longer has any field in `next`.
+  const ids = new Set<string>();
+  for (const k of Object.keys(prev)) {
+    const m = /^teams\/([^/]+)(?:\/|$)/.exec(k);
+    if (m && !(k in out)) ids.add(m[1]);
+  }
+  for (const id of ids) {
+    const hasField = Object.keys(next).some(
+      (nk) => nk === `teams/${id}` || nk.startsWith(`teams/${id}/`),
+    );
+    if (!hasField) out[`teams/${id}`] = null;
+  }
+  return out;
+}
+
 function teamFromNode(id: string, raw: Record<string, unknown>): Team {
   const color = COLORS.includes(raw.color as TeamColor)
     ? (raw.color as TeamColor)
@@ -142,8 +177,10 @@ function normAwards(v: unknown): Record<string, number> {
 function normMoved(v: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   if (isRec(v)) {
+    // Zero-delta entries are preserved (a team that moved 0 still has a `moved`
+    // record) so `fromRTDB(toRTDB(state))` stays the identity.
     for (const [id, n] of Object.entries(v)) {
-      if (typeof n === 'number' && n !== 0) out[id] = Math.floor(n);
+      if (typeof n === 'number' && Number.isFinite(n)) out[id] = Math.floor(n);
     }
   }
   return out;
@@ -249,4 +286,30 @@ export function roomMeta(snapshot: unknown): RoomMeta {
     : [];
 
   return { lang, deckSource, deckWords, createdAt: numOr(meta.createdAt, 0), hostUid: strOr(meta.hostUid, '') };
+}
+
+/**
+ * Canonical RTDB room snapshot shape (the Zod "wire validation" PLAN promised).
+ * Deliberately loose — every node is optional so genuinely partial / in-flight
+ * snapshots still validate, and the leaf coercers in `fromRTDB` remain the
+ * source of defaulting. This catches gross shape corruption (a non-object
+ * `turn`/`config`, a `teams` node that isn't an object map) at the wire
+ * boundary without ever throwing.
+ */
+const roomSnapshotSchema = z.object({
+  meta: z.record(z.string(), z.unknown()).optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
+  game: z.record(z.string(), z.unknown()).optional(),
+  teams: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
+  turn: z.union([z.record(z.string(), z.unknown()), z.null()]).optional(),
+  deck: z.record(z.string(), z.unknown()).optional(),
+});
+
+/**
+ * Validates an RTDB room snapshot against the wire contract. Returns `true`
+ * when the top-level shape is sane. Never throws — on `false` callers fall back
+ * to the defensive coercer in {@link fromRTDB}.
+ */
+export function validateRoomSnapshot(snapshot: unknown): boolean {
+  return roomSnapshotSchema.safeParse(snapshot).success;
 }

@@ -12,6 +12,14 @@ describe('dictionary parity', () => {
     });
   });
 
+  it('Hebrew is a real translation, not a verbatim copy of English', () => {
+    // A blind copy would leave almost every value identical; a real translation
+    // is nearly all distinct. Allow a handful of intentionally shared literals.
+    const keys = Object.keys(en) as (keyof typeof en)[];
+    const verbatim = keys.filter((k) => en[k] === he[k]).length;
+    expect(verbatim).toBeLessThan(keys.length / 4);
+  });
+
   it('t translates a plain string for both locales', () => {
     expect(t('en', 'home.create-room')).toBe('Create a room');
     expect(t('he', 'home.create-room')).toBe('צור חדר');

@@ -9,10 +9,6 @@ import Home from '../../src/ui/Home';
 afterEach(cleanup);
 
 describe('scaffold smoke test', () => {
-  it('adds numbers', () => {
-    expect(1 + 1).toBe(2);
-  });
-
   it('renders the Home shell (router + framer-motion wired)', () => {
     render(
       <HashRouter>

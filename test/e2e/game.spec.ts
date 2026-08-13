@@ -61,10 +61,12 @@ test.describe('Alias multiplayer room flow', () => {
     try {
       const code = await createRoom(host, 'Alpha');
 
-      // Set a short turn timer (3s) via the host's lobby Settings so the turn
-      // reliably expires mid-test. The timer number input is the first of the
-      // two number inputs in the Settings panel.
-      await host.locator('input[type="number"]').first().fill('3');
+      // Set a short turn timer via the host's lobby Settings so the turn
+      // reliably expires mid-test. 5s gives the "Correct" click plenty of room
+      // to land before the deadline even on a slow CI runner (a 3s window is
+      // flaky), while still expiring well inside the 20s wait below. The timer
+      // number input is the first of the two number inputs in the Settings panel.
+      await host.locator('input[type="number"]').first().fill('5');
       await host.getByRole('button', { name: 'Continue', exact: true }).click();
       await expect(host.getByText('Saved')).toBeVisible();
 
@@ -88,9 +90,10 @@ test.describe('Alias multiplayer room flow', () => {
       await expect(host.getByText('+1', { exact: true })).toBeVisible();
 
       // Continue -> next team's turn; the host is now a spectator with the
-      // shared board, where Alpha's pawn has advanced to position 1.
+      // shared board, where Alpha's pawn has advanced to position 1. Assert the
+      // cell IS position 1 (text "1" + pawn, i.e. NOT a two-digit cell 10–19).
       await host.getByRole('button', { name: 'Continue', exact: true }).click();
-      await expect(pawnCell(host, 'Alpha')).toContainText('1');
+      await expect(pawnCell(host, 'Alpha')).toHaveText(/^1\D/);
     } finally {
       await hostCtx.close();
       await guestCtx.close();
