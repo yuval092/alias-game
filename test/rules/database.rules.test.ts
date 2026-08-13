@@ -499,6 +499,38 @@ describe.skipIf(!emulatorAvailable)('RTDB security rules', () => {
     await expect(db.ref(`rooms/${CODE}`).update(payload)).resolves.toBeUndefined();
     expect((await db.ref(`rooms/${CODE}/meta/state`).get()).val()).toBe('playing');
   });
+
+  // --------------------------------------------------------------------------
+  // Room deletion — a finished/unused room is cleaned up by its host only.
+  // --------------------------------------------------------------------------
+  it('a non-host member or stranger cannot delete the room', async () => {
+    await seedRoom({ state: 'playing' });
+    // a member who is not the host cannot delete the room...
+    await expect(acting(TEAM_B).database().ref(`rooms/${CODE}`).set(null)).rejects.toThrow(/permission/i);
+    // ...and neither can a total stranger.
+    await expect(acting(OUTSIDER).database().ref(`rooms/${CODE}`).set(null)).rejects.toThrow(/permission/i);
+    // the room is still intact (a member can still read its meta)
+    const hostUid = (await acting(TEAM_B).database().ref(`rooms/${CODE}/meta/hostUid`).get()).val();
+    expect(hostUid).toBe(HOST);
+  });
+
+  it('the HOST can delete the room; non-hosts cannot evict a host-owned room', async () => {
+    // (a) host deletes the whole room, starting from a playing state (the
+    //     toughest case — every descendant node must permit the host delete).
+    await seedRoom({ state: 'playing' });
+    await expect(acting(HOST).database().ref(`rooms/${CODE}`).set(null)).resolves.toBeUndefined();
+
+    // verify the entire room is gone (read through the emulator, bypassing the
+    // read rules which would deny reading a non-existent room)
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      expect((await ctx.database().ref(`rooms/${CODE}`).get()).val()).toBeNull();
+    });
+
+    // (b) the same full-room delete by a non-host is denied
+    await seedRoom();
+    await expect(acting(TEAM_B).database().ref(`rooms/${CODE}`).set(null)).rejects.toThrow(/permission/i);
+    await expect(acting(OUTSIDER).database().ref(`rooms/${CODE}`).set(null)).rejects.toThrow(/permission/i);
+  });
 });
 
 function boardSize(): number {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useGame } from '../store/gameStore';
@@ -20,6 +20,16 @@ export default function Lobby() {
   const reduceMotion = useReducedMotion() ?? false;
 
   const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // L9: clear the "copied" reset timer on unmount so it can't set state after
+  // the component is gone.
+  useEffect(
+    () => () => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    },
+    [],
+  );
 
   const amHost = hostUid != null && hostUid.length > 0 && hostUid === myUid;
   const teamList = state.order.map((id) => state.teams[id]).filter(Boolean);
@@ -28,13 +38,19 @@ export default function Lobby() {
     await copyText(roomCode);
     setCopied(true);
     vibrate(40);
-    setTimeout(() => setCopied(false), 1600);
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    copiedTimer.current = setTimeout(() => setCopied(false), 1600);
   };
 
   const handleLeave = async () => {
     try {
       const client = new RoomClient();
-      await client.leaveRoom(roomCode, myUid);
+      if (amHost) {
+        // The host leaving dissolves the room entirely (rules gate to host).
+        await client.deleteRoom(roomCode, myUid);
+      } else {
+        await client.leaveRoom(roomCode, myUid);
+      }
     } finally {
       navigate('/');
     }

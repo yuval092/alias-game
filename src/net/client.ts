@@ -21,7 +21,15 @@ import type { Action, Config, GameState, ReduceCtx, Team } from '../core';
 import { reduce } from '../core';
 import type { DeckLang } from '../data/decks';
 import { getDb } from './firebase';
-import { fromRTDB, toRTDB, teamIds, roomMeta, type RoomMeta } from './serialize';
+import { setupPresence } from './presence';
+import {
+  fromRTDB,
+  toRTDB,
+  diffPayload,
+  roomMeta,
+  validateRoomSnapshot,
+  type RoomMeta,
+} from './serialize';
 
 export interface RoomPayload {
   state: GameState;
@@ -29,6 +37,10 @@ export interface RoomPayload {
 }
 
 const VALID_CODE = /^[A-Z0-9]{4,6}$/;
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
 
 /** Normalizes user input (uppercase, alphanumeric only) before validation. */
 export function normalizeCode(code: string): string {
@@ -40,6 +52,9 @@ export function isValidCode(code: string): boolean {
 }
 
 export class RoomClient {
+  private serverClockResolved = false;
+  private serverClockWaiters: (() => void)[] = [];
+
   private roomRef(code: string) {
     const norm = normalizeCode(code);
     if (!VALID_CODE.test(norm)) throw new Error(`Invalid room code: "${code}"`);
@@ -57,10 +72,9 @@ export class RoomClient {
     config: Config,
     lang: DeckLang,
     deckSeed: number,
-    customWords?: string[],
   ): Promise<void> {
     const db = getDb();
-    const deckSource = customWords ? 'custom' : (`bundled:${lang}` as const);
+    const deckSource = `bundled:${lang}` as const;
     const path = normalizeCode(code);
     if (!VALID_CODE.test(path)) throw new Error(`Invalid room code: "${code}"`);
 
@@ -81,7 +95,6 @@ export class RoomClient {
       [`teams/${hostTeam.id}/joinedAt`]: serverTimestamp(),
       [`teams/${hostTeam.id}/nextTurnStealing`]: false,
     };
-    if (customWords) payload.deck = { words: customWords };
 
     await update(ref(db, `rooms/${path}`), payload);
   }
@@ -95,6 +108,26 @@ export class RoomClient {
     const path = normalizeCode(code);
     if (!VALID_CODE.test(path)) throw new Error(`Invalid room code: "${code}"`);
     const uid = team.id;
+
+    // Reducer-gating guards: don't let a direct write create a hostless phantom
+    // room, start a 5-team game, or sneak a team in mid-game. (The security
+    // rules are the authoritative enforcement; this is defence-in-depth.)
+    const existing = await this.getRoom(path);
+    if (existing == null || !isRecord(existing)) {
+      throw new Error(`Room "${path}" does not exist`);
+    }
+    const meta = isRecord(existing.meta) ? existing.meta : {};
+    if (meta.state !== undefined && meta.state !== 'lobby') {
+      throw new Error(`Room "${path}" is not accepting teams`);
+    }
+    const cfg = isRecord(existing.config) ? existing.config : {};
+    const maxTeams = typeof cfg.maxTeams === 'number' ? cfg.maxTeams : 4;
+    const presentCount = isRecord(existing.teams)
+      ? Object.keys(existing.teams).filter((id) => /^[A-Za-z0-9_-]+$/.test(id)).length
+      : 0;
+    if (presentCount >= maxTeams) {
+      throw new Error(`Room "${path}" is full`);
+    }
 
     await update(ref(db, `rooms/${path}`), {
       [`teams/${uid}/name`]: team.name,
@@ -129,6 +162,22 @@ export class RoomClient {
     });
   }
 
+  /**
+   * Deletes the entire room (`rooms/{code}` set to null) — the room-lifecycle
+   * counterpart to {@link createRoom}. RTDB rules restrict the delete to the
+   * room's HOST (`auth.uid === rooms/$code/meta/hostUid`), so a non-host call is
+   * denied server-side and a full-room cleanup can't be triggered by a stranger.
+   * Deleting an already-deleted (or never-created) room is a harmless no-op,
+   * which keeps repeated/concurrent calls race-safe and idempotent. `uid` is the
+   * caller's uid, passed so the host-only intent is explicit at the call site.
+   */
+  async deleteRoom(code: string, uid: string): Promise<void> {
+    const path = normalizeCode(code);
+    if (!VALID_CODE.test(path)) throw new Error(`Invalid room code: "${code}"`);
+    if (uid == null) return;
+    await set(ref(getDb(), `rooms/${path}`), null);
+  }
+
   /** Marks presence on demand; the disconnect hook mirrors it to false. */
   async setPresence(code: string, uid: string, present: boolean): Promise<void> {
     const p = ref(getDb(), `rooms/${normalizeCode(code)}/teams/${uid}/present`);
@@ -136,9 +185,23 @@ export class RoomClient {
     if (present) onDisconnect(p).set(false);
   }
 
+  /**
+   * Reconnecting presence (see {@link setupPresence}): listens to
+   * `.info/connected` so a team's `present` flag recovers after a brief
+   * disconnect, and the returned cleanup writes `present:false` on
+   * back-navigation / unmount. Returns an unsubscribe.
+   */
+  subscribePresence(code: string, uid: string): () => void {
+    return setupPresence(`rooms/${normalizeCode(code)}`, uid);
+  }
+
   /** Arm presence/disconnect for a freshly-joined team. */
   async armPresence(code: string, uid: string): Promise<void> {
     await this.setPresence(code, uid, true);
+    // Keep presence alive across reconnects. (Room.tsx currently ignores the
+    // cleanup; call `subscribePresence` and dispose it there for full
+    // back-navigation coverage.)
+    this.subscribePresence(code, uid);
   }
 
   /**
@@ -158,6 +221,11 @@ export class RoomClient {
   subscribeDetailed(code: string, cb: (payload: RoomPayload) => void): () => void {
     const off = onValue(this.roomRef(code), (snap: DataSnapshot) => {
       const val = snap.val();
+      // Wire-level validation; a malformed snapshot is logged and still coerced
+      // defensively (`fromRTDB` never throws).
+      if (val != null && !validateRoomSnapshot(val)) {
+        console.warn('[alias] room snapshot failed wire validation; coercing defensively', val);
+      }
       cb({ state: fromRTDB(val), meta: roomMeta(val) });
     });
     return () => off();
@@ -175,25 +243,54 @@ export class RoomClient {
     const clockRef = ref(db, '.info/serverTimeOffset');
     const off = onValue(clockRef, (snap) => {
       const v = snap.val();
-      if (typeof v === 'number') cb(-v);
+      if (typeof v === 'number') {
+        cb(-v);
+        if (!this.serverClockResolved) {
+          this.serverClockResolved = true;
+          for (const w of this.serverClockWaiters.splice(0)) w();
+        }
+      }
     });
     return () => off();
   }
 
   /**
+   * Resolves once the server-clock offset has been received, or after
+   * `timeoutMs` (so an offline client doesn't hang forever). Used to avoid
+   * writing the first turn's deadline against a still-unsynced local clock.
+   */
+  waitForServerClock(timeoutMs = 2500): Promise<void> {
+    if (this.serverClockResolved) return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, timeoutMs);
+      this.serverClockWaiters.push(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
+
+  /**
    * Single write path. Computes `next = reduce(state, action, ctx)`. If the
    * action is a no-op (reducer returns the same reference) NOTHING is written.
-   * Otherwise the resulting state is applied via one atomic `update()`.
-   * Teams that vanished (e.g. `leaveTeam`) are deleted as `teams/{id}: null`.
+   * Otherwise only the paths that actually changed are written (via
+   * {@link diffPayload}), never `meta/*` or `config` when unchanged — so a
+   * non-host scoring action never touches the host-only config/meta paths, and
+   * concurrent writers clobber fewer fields.
    */
   async dispatch(code: string, state: GameState, action: Action, ctx: ReduceCtx): Promise<void> {
     const next = reduce(state, action, ctx);
     if (next === state) return; // invalid / no-op action — nothing to persist
 
-    const payload = toRTDB(next);
-    for (const id of teamIds(state)) {
-      if (!next.teams[id]) payload[`teams/${id}`] = null; // delete departed team
+    // Deadline-setting turns must not be baked on an unsynced local clock; wait
+    // for the server-clock sentinel (resolves within ~1s on connect) — the
+    // store is the authoritative fix for re-computing `now`, this clamps the
+    // rare pre-sync window.
+    if ((action.type === 'startGame' || action.type === 'advanceTurn') && !this.serverClockResolved) {
+      await this.waitForServerClock(2500);
     }
+
+    const payload = diffPayload(toRTDB(state), toRTDB(next));
     await update(this.roomRef(code), payload);
   }
 

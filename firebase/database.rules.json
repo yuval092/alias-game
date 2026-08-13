@@ -8,11 +8,11 @@
         ".write": "auth != null && (!data.exists() || auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val())",
         "meta": {
           "hostUid": {
-            ".write": "!data.exists() && newData.isString() && auth.uid === newData.val()",
+            ".write": "(!data.exists() && newData.isString() && auth.uid === newData.val()) || (newData.val() === null && auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val())",
             ".validate": "newData.isString()"
           },
           "createdAt": {
-            ".write": "!data.exists() && newData.isNumber()",
+            ".write": "(!data.exists() && newData.isNumber()) || (newData.val() === null && auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val())",
             ".validate": "newData.isNumber()"
           },
           "state": {
@@ -37,11 +37,11 @@
           }
         },
         "config": {
-          ".write": "auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val() && root.child('rooms/'+$room+'/meta/state').val() === 'lobby'",
+          ".write": "(auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val() && root.child('rooms/'+$room+'/meta/state').val() === 'lobby') || (newData.val() === null && auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val())",
           ".validate": "!data.exists() || root.child('rooms/'+$room+'/meta/state').val() === 'lobby' || (newData.child('timerSec').val() === data.child('timerSec').val() && newData.child('exactFinish').val() === data.child('exactFinish').val() && newData.child('skipPenalty').val() === data.child('skipPenalty').val() && newData.child('firstWordNum').val() === data.child('firstWordNum').val() && newData.child('boardSize').val() === data.child('boardSize').val() && newData.child('maxTeams').val() === data.child('maxTeams').val())"
         },
         "deck": {
-          ".write": "auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val() && root.child('rooms/'+$room+'/meta/state').val() === 'lobby'"
+          ".write": "(auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val() && root.child('rooms/'+$room+'/meta/state').val() === 'lobby') || (newData.val() === null && auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val())"
         },
         "teams": {
           "$uid": {
@@ -59,7 +59,7 @@
               ".validate": "newData.isString() && newData.val().length <= 32"
             },
             "present": {
-              ".write": "auth.uid === $uid",
+              ".write": "auth.uid === $uid || (newData.val() === null && auth.uid === root.child('rooms/'+$room+'/meta/hostUid').val())",
               ".validate": "newData.isBoolean()"
             },
             "pawnPos": {

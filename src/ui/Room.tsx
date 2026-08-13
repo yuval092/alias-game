@@ -70,10 +70,33 @@ export default function Room() {
 }
 
 function RoomBody() {
-  const { state, myUid, dispatch, hostUid, error } = useGame();
+  const { state, myUid, dispatch, hostUid, roomCode, error } = useGame();
   const remaining = useRemainingSeconds();
   const locale = useLocale();
   const amHost = hostUid != null && hostUid.length > 0 && hostUid === myUid;
+
+  // Room lifecycle / cleanup. A room that reached game over is no longer in use;
+  // when its HOST leaves (e.g. "play again" → navigate home) we delete it from
+  // the RTDB so finished rooms don't accumulate forever. Key details:
+  //  - `contextRef` always holds the latest code/uid/host (so the unmount cleanup
+  //    sees current values, not mount-time ones), while `finishedRef` latches once
+  //    the game ends. Deleting is race-safe: `deleteRoom` is idempotent and the
+  //    RTDB rules allow a room delete only to its host, so non-hosts are denied
+  //    server-side and an abandoned mid-game host does not tear the room down
+  //    out from under the other players.
+  const contextRef = useRef({ code: roomCode, uid: myUid, host: hostUid ?? '' });
+  contextRef.current = { code: roomCode, uid: myUid, host: hostUid ?? '' };
+  const finishedRef = useRef(false);
+  useEffect(() => {
+    if (state.phase === 'gameOver') finishedRef.current = true;
+  }, [state.phase]);
+  useEffect(() => {
+    const client = new RoomClient();
+    return () => {
+      const { code, uid, host } = contextRef.current;
+      if (code && host === uid && finishedRef.current) void client.deleteRoom(code, uid);
+    };
+  }, []);
 
   const turn = state.turn;
   const turnKey = turn && turn.endsAt != null ? `${turn.teamId}|${turn.endsAt}` : null;
