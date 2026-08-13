@@ -91,7 +91,6 @@ export const en = {
   'result.waiting-for-team': 'Waiting for {team} to continue…',
 
   // host controls
-  'host.skip-turn': 'Skip stuck turn',
   'host.end-game': 'End game',
   'game-over.wins': ({ params }) => `${params.team} wins!`,
   'game-over.play-again': 'Play again',

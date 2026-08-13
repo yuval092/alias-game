@@ -16,7 +16,7 @@
             ".validate": "newData.isNumber()"
           },
           "state": {
-            ".write": "auth.uid === data.parent().child('hostUid').val()",
+            ".write": "auth.uid === data.parent().child('hostUid').val() || (newData.val() === 'ended' && root.child('rooms/'+$room+'/teams/'+auth.uid+'/pawnPos').val() >= root.child('rooms/'+$room+'/config/boardSize').val())",
             ".validate": "newData.val() === 'lobby' || newData.val() === 'playing' || newData.val() === 'ended'"
           },
           "lang": {

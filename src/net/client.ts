@@ -291,6 +291,27 @@ export class RoomClient {
     }
 
     const payload = diffPayload(toRTDB(state), toRTDB(next));
+
+    // A game-ending write flips `meta/state` to 'ended' in the SAME update
+    // that lands the winner's pawn on the last cell. The DB rules evaluate
+    // each path of an update independently (sibling writes are not visible to
+    // each other), so the winning team can only set 'ended' once its pawnPos
+    // is persisted at boardSize. Split the write: commit the gameOver diff
+    // first (every path in it is authorized for the active team), then flip
+    // the coarse state flag. The second write is best-effort — `game.phase`
+    // is already gameOver, which closes the room to joiners regardless.
+    if (payload['meta/state'] === 'ended') {
+      const rest = { ...payload } as Record<string, unknown>;
+      delete rest['meta/state'];
+      await update(this.roomRef(code), rest);
+      try {
+        await update(this.roomRef(code), { 'meta/state': 'ended' });
+      } catch (e) {
+        console.warn('[alias] gameOver meta/state flip failed (non-fatal)', e);
+      }
+      return;
+    }
+
     await update(this.roomRef(code), payload);
   }
 

@@ -19,31 +19,32 @@ export function isStealingSpace(pos: number, stealingSpaces: number[]): boolean 
  * target is reflected back (`to = 2*boardSize - rawTarget`) so the pawn never
  * lands beyond finish.
  *
- * `crossedStealing` reports whether the traversed range (exclusive of `from`,
- * inclusive of `to`) intersects any stealing space. This works for forward
- * AND backward movement.
+ * `crossedStealing` reports whether the traversed range intersects any
+ * stealing space. The pawn physically covers the FULL raw range — including,
+ * on an exactFinish reflection, the out-and-back legs to the wall — so the
+ * scan uses the raw target, not the post-reflection landing.
  */
 export function movePawn(
   from: number,
   delta: number,
   config: Config,
 ): { to: number; crossedStealing: boolean } {
-  let target = from + delta;
-  if (config.exactFinish && target > config.boardSize) {
-    target = 2 * config.boardSize - target;
-  }
-  const to = Math.max(0, Math.min(config.boardSize, target));
+  const rawTarget = from + delta;
+  const reflected = config.exactFinish && rawTarget > config.boardSize;
+  const to = Math.max(
+    0,
+    Math.min(config.boardSize, reflected ? 2 * config.boardSize - rawTarget : rawTarget),
+  );
 
   let crossedStealing = false;
-  const lo = Math.min(from, to);
-  const hi = Math.max(from, to);
-  for (let p = lo; p <= hi; p++) {
-    // Exclude the departure space, include the landing space (both directions).
-    if (p !== from && isStealingSpace(p, config.stealingSpaces)) {
-      crossedStealing = true;
-      break;
+  const scan = (lo: number, hi: number): void => {
+    for (let p = lo; p <= hi && !crossedStealing; p++) {
+      // Exclude the departure space; the wall space counts once (outbound leg).
+      if (p !== from && isStealingSpace(p, config.stealingSpaces)) crossedStealing = true;
     }
-  }
+  };
+  scan(Math.min(from, rawTarget), Math.max(from, rawTarget));
+  if (reflected) scan(to, config.boardSize - 1);
 
   return { to, crossedStealing };
 }

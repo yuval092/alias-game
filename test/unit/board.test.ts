@@ -84,4 +84,28 @@ describe('movePawn', () => {
     expect(movePawn(5, 0, cfg).crossedStealing).toBe(false);
     expect(movePawn(5, 0, cfg).to).toBe(5);
   });
+
+  it('exactFinish reflection still detects crossing on the outbound leg', () => {
+    const c = { ...cfg, boardSize: 10, exactFinish: true, stealingSpaces: [8] };
+    // 7+6=13 -> reflect to 7; the pawn traverses 8..13 outbound, hitting 8.
+    expect(movePawn(7, 6, c).to).toBe(7);
+    expect(movePawn(7, 6, c).crossedStealing).toBe(true);
+  });
+
+  it('exactFinish reflection detects crossing the wall space itself', () => {
+    const c = { ...cfg, boardSize: 10, exactFinish: true, stealingSpaces: [10] };
+    expect(movePawn(7, 6, c).crossedStealing).toBe(true); // hits the wall at 10
+  });
+
+  it('exactFinish reflection detects crossing on the way back down', () => {
+    const c = { ...cfg, boardSize: 10, exactFinish: true, stealingSpaces: [9] };
+    // 7+6=13 -> 10 is the wall, reflects back through 9 to land on 7.
+    expect(movePawn(7, 6, c).to).toBe(7);
+    expect(movePawn(7, 6, c).crossedStealing).toBe(true);
+  });
+
+  it('exactFinish reflection with no stealing space in range does not cross', () => {
+    const c = { ...cfg, boardSize: 10, exactFinish: true, stealingSpaces: [2] };
+    expect(movePawn(7, 6, c).crossedStealing).toBe(false);
+  });
 });

@@ -37,8 +37,8 @@ test.describe('Alias multiplayer room flow', () => {
       // and explains: a word card + Correct/Skip buttons.
       await expect(host.getByText('You are explaining')).toBeVisible();
       await expect(host.getByRole('button', { name: 'Correct' })).toBeVisible();
-      // exact: the host also has a "Skip stuck turn" toolbar button whose label
-      // contains "Skip"; we want the word-card Skip scoring button.
+      // The host's toolbar no longer has a "Skip stuck turn" button (removed),
+      // but the exact match still guards against the host bar's "End game" label.
       await expect(host.getByRole('button', { name: 'Skip', exact: true })).toBeVisible();
 
       // The guest is a spectator: shared board + countdown, but NO word card

@@ -177,13 +177,6 @@ function RoomBody() {
           }}
         >
           <button
-            className={`${common.btn} ${common.btnSecondary}`}
-            style={{ flex: 1 }}
-            onClick={() => void dispatch({ type: 'endTurnEarly' })}
-          >
-            {t(locale, 'host.skip-turn')}
-          </button>
-          <button
             className={`${common.btn} ${common.btnDanger}`}
             style={{ flex: 1 }}
             onClick={() => void dispatch({ type: 'endGame' })}

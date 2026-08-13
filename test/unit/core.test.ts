@@ -455,3 +455,44 @@ describe('invalid transitions return the same reference', () => {
     expect(reduce(s, { type: 'setConfig', config: { timerSec: 1 } }, c)).toBe(s);
   });
 });
+
+describe('endGame declares the leading team as winner', () => {
+  it('gameOver with the leader set when the game is in progress', () => {
+    const c = ct();
+    let s = initialState({ ...BASE_CONFIG });
+    s = joinAll(s, ['a', 'b'], c);
+    s = start(s, c);
+    s = { ...s, teams: { ...s.teams, a: { ...s.teams.a, pawnPos: 7 }, b: { ...s.teams.b, pawnPos: 4 } } };
+    const end = reduce(s, { type: 'endGame' }, c);
+    expect(end.phase).toBe('gameOver');
+    expect(end.winner).toBe('a');
+    expect(end.turn).toBeNull();
+    expect(end.lastResult).toBeNull();
+  });
+
+  it('a tie is broken by turn order (first in order wins)', () => {
+    const c = ct();
+    let s = initialState({ ...BASE_CONFIG });
+    s = joinAll(s, ['a', 'b'], c);
+    s = start(s, c);
+    s = { ...s, teams: { ...s.teams, a: { ...s.teams.a, pawnPos: 5 }, b: { ...s.teams.b, pawnPos: 5 } } };
+    expect(reduce(s, { type: 'endGame' }, c).winner).toBe('a');
+  });
+
+  it('endGame in the lobby is a no-op', () => {
+    const c = ct();
+    const s0 = initialState();
+    expect(reduce(s0, { type: 'endGame' }, c)).toBe(s0);
+  });
+
+  it('endGame from gameOver is a no-op (winner stays)', () => {
+    const c = ct();
+    let s = initialState({ ...BASE_CONFIG, boardSize: 5 });
+    s = joinAll(s, ['a', 'b'], c);
+    s = start(s, c);
+    s = { ...s, teams: { ...s.teams, a: { ...s.teams.a, pawnPos: 5 } } };
+    s = reduce(s, { type: 'resolve' }, c);
+    expect(s.winner).toBe('a');
+    expect(reduce(s, { type: 'endGame' }, c)).toBe(s);
+  });
+});

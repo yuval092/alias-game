@@ -15,5 +15,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./test/setup.ts'],
     include: ['test/**/*.test.{ts,tsx}'],
+    // The RTDB rules suites share ONE emulator instance; parallel workers
+    // would wipe each other's seeded rooms mid-test.
+    fileParallelism: false,
   },
 });

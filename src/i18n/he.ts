@@ -97,7 +97,6 @@ export const he: Record<Key, Message> = {
   'result.waiting-for-team': 'ממתינים ש{team} ימשיך…',
 
   // host controls
-  'host.skip-turn': 'דלג על תור תקוע',
   'host.end-game': 'סיים משחק',
   'game-over.wins': ({ params }) => `${params.team} ניצחו!`,
   'game-over.play-again': 'שחק שוב',

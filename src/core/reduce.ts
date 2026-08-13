@@ -317,7 +317,12 @@ export function reduce(state: GameState, action: Action, ctx: ReduceCtx): GameSt
       };
     }
     case 'endGame': {
-      return { ...state, phase: 'gameOver' };
+      if (state.phase === 'lobby' || state.phase === 'gameOver') return state;
+      const leader =
+        state.order
+          .filter((id) => state.teams[id] != null)
+          .sort((a, b) => state.teams[b].pawnPos - state.teams[a].pawnPos)[0] ?? null;
+      return { ...state, phase: 'gameOver', winner: leader, turn: null, lastResult: null, timeoutWord: null };
     }
     default:
       return state;
