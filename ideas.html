@@ -1,0 +1,248 @@
+---
+aliases:
+---
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ערב חורפי וקוזי · דייט שלישי</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Assistant:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--night:#1c1410;--night2:#271c16;--paper:#f7eee0;--paper2:#efe1cb;--ink:#3b2b21;--soft:#7d6655;--amber:#e8a24a;--ember:#c8683a;--cream:#fbf4e8;--line:rgba(59,43,33,.13)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:'Assistant',sans-serif;color:var(--cream);background:radial-gradient(900px 500px at 85% -5%,rgba(232,162,74,.18),transparent 60%),radial-gradient(700px 500px at 5% 30%,rgba(200,104,58,.10),transparent 60%),var(--night);min-height:100vh;line-height:1.65}
+.wrap{max-width:1120px;margin:0 auto;padding:22px 16px 60px}
+.window{position:relative;overflow:hidden;border-radius:28px;padding:46px 22px 40px;text-align:center;background:radial-gradient(500px 260px at 15% 110%,rgba(232,162,74,.45),transparent 70%),linear-gradient(180deg,#26303d 0%,#2a2420 70%,#2f2219 100%);border:1px solid rgba(232,162,74,.25);box-shadow:inset 0 0 80px rgba(0,0,0,.45),0 20px 60px rgba(0,0,0,.35)}
+.window::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 49.6%,rgba(255,240,220,.08) 49.8%,rgba(255,240,220,.08) 50.2%,transparent 50.4%),linear-gradient(180deg,transparent 49.6%,rgba(255,240,220,.06) 49.8%,rgba(255,240,220,.06) 50.2%,transparent 50.4%);pointer-events:none}
+.rain{position:absolute;inset:0;pointer-events:none}
+.rain i{position:absolute;top:-30%;width:1px;height:22%;background:linear-gradient(to bottom,transparent,rgba(200,215,240,.45));animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(560%)}}
+@keyframes flicker{0%,100%{opacity:1;transform:scale(1)}40%{opacity:.85;transform:scale(.97)}70%{opacity:.95;transform:scale(1.03)}}
+@media (prefers-reduced-motion:reduce){.rain{display:none}.flame{animation:none!important}}
+.flame{display:inline-block;font-size:2.2rem;filter:drop-shadow(0 0 14px rgba(232,162,74,.8));animation:flicker 2.4s ease-in-out infinite}
+.kicker{position:relative;display:inline-block;margin:10px 0 12px;font-size:.88rem;color:var(--amber);border:1px solid rgba(232,162,74,.4);padding:3px 14px;border-radius:999px;background:rgba(0,0,0,.2)}
+h1{position:relative;font-family:'Frank Ruhl Libre',serif;font-weight:900;font-size:clamp(2.2rem,7.5vw,3.8rem);line-height:1.1;margin:0 0 10px;color:var(--cream);text-shadow:0 2px 20px rgba(0,0,0,.4)}
+h1 span{color:var(--amber)}
+.sub{position:relative;max-width:600px;margin:0 auto;color:#e9dcc8;font-weight:300;font-size:1.07rem}
+.facts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:22px 0 26px}
+.fact{background:rgba(255,244,228,.06);border:1px solid rgba(255,244,228,.1);border-radius:14px;padding:7px 14px;font-size:.93rem;color:#d9cbb6}
+.fact b{color:var(--cream);font-weight:600}
+.tabs{display:flex;gap:6px;background:rgba(255,244,228,.06);border:1px solid rgba(255,244,228,.1);padding:6px;border-radius:999px;width:fit-content;margin:0 auto 20px}
+.tab{font:inherit;font-weight:600;color:#d9cbb6;background:none;border:0;padding:10px 22px;border-radius:999px;cursor:pointer;transition:.2s}
+.tab[aria-selected="true"]{background:var(--amber);color:#2b1a0c}
+.toolbar{display:flex;flex-direction:column;gap:12px;align-items:center;margin-bottom:18px}
+.search{width:min(460px,100%);font:inherit;padding:11px 18px;border-radius:999px;border:1px solid rgba(232,162,74,.35);background:var(--paper);color:var(--ink);outline:none}
+.search::placeholder{color:#a08a76}
+.filters{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.chip{font:inherit;font-size:.92rem;color:#ecdfcc;background:rgba(255,244,228,.05);border:1px solid rgba(255,244,228,.14);padding:5px 14px;border-radius:999px;cursor:pointer}
+.chip.on{border-color:var(--amber);color:var(--amber);background:rgba(232,162,74,.1)}
+.count{color:#bfae98;font-size:.9rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+.card{position:relative;background:linear-gradient(180deg,var(--paper),var(--paper2));color:var(--ink);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:9px;box-shadow:0 12px 30px rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.4);transition:transform .2s}
+.card:hover{transform:translateY(-3px) rotate(-.2deg)}
+.top{display:flex;align-items:flex-start;gap:11px}
+.emoji{font-size:1.55rem;width:46px;height:46px;display:grid;place-items:center;background:#fff8ec;border:1px solid var(--line);border-radius:14px;flex-shrink:0}
+.card h3{margin:0;font-family:'Frank Ruhl Libre',serif;font-size:1.2rem;font-weight:700;line-height:1.25}
+.place{font-size:.86rem;color:var(--soft)}
+.card p{margin:0;font-size:.98rem}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:10px;border-top:1px dashed var(--line)}
+.meta{font-size:.85rem;color:var(--ember);font-weight:600;flex:1;min-width:120px}
+.pill{font-size:.75rem;font-weight:700;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.st-open{background:#e2ebdc;color:#3d5a3b}
+.st-check{background:#f8e3c2;color:#8a5416}
+.st-later{background:#ecdde9;color:#5e3f5c}
+.cz{letter-spacing:2px;font-size:.8rem;white-space:nowrap}
+.cz b{color:var(--ember);font-weight:400}
+.cz i{color:#d7c3a6;font-style:normal}
+.best{outline:2px solid var(--amber);outline-offset:3px}
+.badge{position:absolute;top:-12px;left:16px;background:var(--amber);color:#2b1a0c;font-size:.78rem;font-weight:700;padding:3px 12px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.steps{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.steps li{display:flex;gap:10px;align-items:flex-start}
+.time{flex-shrink:0;min-width:52px;text-align:center;font-size:.8rem;font-weight:700;color:#8a5416;background:#f8e3c2;border-radius:10px;padding:2px 6px}
+.why{font-size:.93rem!important;color:var(--soft);padding-top:10px;border-top:1px dashed var(--line);margin-top:auto!important}
+.tips{margin-top:28px;background:rgba(255,244,228,.05);border:1px solid rgba(232,162,74,.25);border-radius:22px;padding:20px 22px}
+.tips h2{font-family:'Frank Ruhl Libre',serif;margin:0 0 10px;color:var(--amber);font-size:1.4rem}
+.tips ul{margin:0;padding-inline-start:20px;color:#e4d6c1}
+.tips li{margin:4px 0}
+footer{text-align:center;color:#a8957f;font-size:.9rem;margin-top:36px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="window">
+    <div class="rain" id="rain" aria-hidden="true"></div>
+    <div class="flame" aria-hidden="true">🕯️</div><br>
+    <div class="kicker">דייט שלישי · מוצ״ש של חנוכה</div>
+    <h1>גשם בחוץ, <span>חמים בפנים</span></h1>
+    <p class="sub">כל הרעיונות לערב חורפי וקוזי ליד קריית אונו: ארוחות חמות, שוקו, משחקי קופסה, באולינג, ביליארד וארקייד, וגם שילובים מנצחים. הכול בלי לנסוע לתל אביב.</p>
+  </header>
+
+  <div class="facts">
+    <div class="fact">🕯️ צאת שבת בקריית אונו: <b>17:15</b></div>
+    <div class="fact">🌧️ <b>הגשם מתחזק בערב</b>, ייתכנו סופות רעמים</div>
+    <div class="fact">🕎 הערב: <b>נר שני</b> של חנוכה</div>
+    <div class="fact">📞 שעות: <b>כדאי לאשר בטלפון</b></div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-tab="ideas">כל החוויות</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="combos">שילובים מומלצים</button>
+  </div>
+
+  <section id="ideas" role="tabpanel">
+    <div class="toolbar">
+      <input class="search" id="q" type="search" placeholder="חיפוש: שוקו, ביליארד, גבעתיים…">
+      <div class="filters" id="filters"></div>
+      <div class="count" id="count"></div>
+    </div>
+    <div class="grid" id="ideasGrid"></div>
+  </section>
+
+  <section id="combos" role="tabpanel" hidden>
+    <div class="grid" id="combosGrid"></div>
+    <div class="tips">
+      <h2>טיפים לערב גשום</h2>
+      <ul>
+        <li>מטרייה גדולה אחת במקום שתיים. תירוץ טוב להתקרב.</li>
+        <li>להזמין מראש ולבקש שולחן ליד חלון או פינה עם ישיבה רכה.</li>
+        <li>אתה נוהג, אז כדאי לבקש קוקטייל בלי אלכוהול. היא יכולה ליהנות מכוס יין.</li>
+        <li>ביליארד ובאולינג נוטים להיות רועשים, אז כדאי לתכנן אחריהם מקום שקט לשיחה.</li>
+        <li>להשאיר עוד כמה דקות לנסיעה. הכבישים רטובים ויש סיכוי להצפות מקומיות.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>שיהיה ערב חמים ומקסים 💛</footer>
+</div>
+
+<script>
+const CATS={all:"הכול",open:"פתוח הערב",cozy:"ערב קוזי",sweet:"קפה ומתוק",games:"משחקים",active:"חוויות",show:"הופעות וחנוכה",later:"לדייט הבא"};
+const STATUS={open:["פתוח הערב","st-open"],check:["כדאי לוודא","st-check"],later:["לדייט הבא","st-later"]};
+
+const ideas=[
+{e:"🍝",t:"בוטה",p:"גבעתיים · כצנלסון 57",c:"cozy",s:"open",z:3,d:"איטלקייה חמימה עם יינות מאיטליה ובר חלון רומנטי שמשקיף לרחוב. ארוחה מלאה, שמתאימה גם כשאתה נוהג.",m:"מוצ״ש 18:00–00:00"},
+{e:"🍷",t:"ג׳ונו",p:"גבעתיים · שינקין 33",c:"cozy",s:"open",z:3,d:"בר יין וביסטרו איטלקי בכיכר שינקין: צבעים חמים, עץ ותאורה רכה. אפשר להעביר שם ערב שלם, גם עם קלפים על השולחן.",m:"עד 23:30"},
+{e:"🌿",t:"דאלי חצר יין",p:"רמת השרון · סוקולוב 71",c:"cozy",s:"check",z:3,d:"בר יין עם פטיו ודק עץ, וחלל פנימי שמרגיש כמו סלון אינטימי סביב אי גדול.",m:"לאשר: 052‑4840866"},
+{e:"🍾",t:"סופיה ודדה",p:"רמת השרון · סוקולוב",c:"cozy",s:"check",z:2,d:"שני ברי יין קטנים ברחוב סוקולוב. דדה מגדירה את עצמה מקום לדייטים.",m:"סוקולוב 68 / 45"},
+{e:"🥂",t:"ויני",p:"גבעתיים · כצנלסון 40",c:"cozy",s:"check",z:2,d:"בר יין שכונתי ואינטימי עם מבחר יינות גדול.",m:"לבדוק שעות"},
+{e:"🍇",t:"לוטי",p:"גבעתיים · כצנלסון 114",c:"cozy",s:"check",z:2,d:"בר יין בוטיק קטן שהבעלים מנהל בעצמו. יש יין ללא הגבלה ב־75 ₪, בעיקר בשבילה.",m:"לבדוק שעות"},
+{e:"🎷",t:"בייקר סלון",p:"פתח תקווה · הסיבים 49",c:"cozy",s:"open",z:3,d:"בר קוקטיילים בסגנון לונדוני עם R&B וג׳אז, ואוכל ממטבח הדרימרי. כדאי לבקש קוקטייל בלי אלכוהול.",m:"שעה וחצי אחרי צאת שבת עד 24:00 · מגיל 21"},
+{e:"🌸",t:"קלאטה 15",p:"הרצליה פיתוח · מדינת היהודים 85",c:"cozy",s:"open",z:2,d:"איטלקייה מעוצבת עם פרחים ומוזיקה איטלקית. מתאימה לערב בהרצליה.",m:"7 ימים בשבוע מ־12:00"},
+{e:"🍣",t:"מון",p:"סביון · השקמה 1",c:"cozy",s:"open",z:2,d:"מסעדת סושי עם בר רומנטי נפרד מהמסעדה, חמש דקות מהבית שלה.",m:"עד 23:30"},
+{e:"🍕",t:"ג׳ויה",p:"פתח תקווה · אבשלום גיסין",c:"cozy",s:"open",z:1,d:"איטלקייה של השף בני אשכנזי. גדולה ותוססת יותר מאשר אינטימית.",m:"פתוחה גם במוצ״ש"},
+
+{e:"🌧️",t:"קפה גן סיפור",p:"פתח תקווה · בזל 2",c:"sweet",s:"open",z:3,d:"בית קפה איטלקי חלבי בתוך פארק. כדאי לבקש שולחן ליד הזכוכית ולהסתכל על הגשם. כשר.",m:"מוצ״ש 19:00–00:00"},
+{e:"🌳",t:"קפה גן סיפור",p:"קריית אונו · פארק רייספלד",c:"sweet",s:"check",z:3,d:"אותו קונספט בתוך פארק, ממש ליד הבית שלה.",m:"לאשר שעות · המייסדים 3"},
+{e:"🍰",t:"קפה רוטשילד",p:"גבעתיים · עמישב 45",c:"sweet",s:"open",z:3,d:"התחיל כקונדיטוריה לפני 20 שנה. עוגה, שוקו חם ושיחה ארוכה.",m:"שעה אחרי צאת שבת עד 23:30"},
+{e:"☕",t:"קפה זליק",p:"גבעתיים · שינקין 3",c:"sweet",s:"open",z:2,d:"בית קפה משפחתי ותיק, שכונתי ונינוח.",m:"עד 23:00"},
+{e:"🍫",t:"מקס ברנר",p:"פתח תקווה · השחם 30",c:"sweet",s:"open",z:2,d:"ממלכת השוקו החם והקינוחים, כשרה. הבניין באזור תעשייה, אבל בפנים הכול שוקולד.",m:"חצי שעה אחרי צאת שבת עד 24:00"},
+{e:"🍫",t:"מקס ברנר",p:"הרצליה פיתוח · המנופים 8",c:"sweet",s:"open",z:2,d:"אותה חוויה, אם הערב מתגלגל להרצליה.",m:"עד 00:30"},
+{e:"🥐",t:"בליקר בייקרי",p:"פתח תקווה · יצחק רבין 17",c:"sweet",s:"open",z:2,d:"בייקרי בסגנון אירופאי חמים, עם קפה וקינוחים. כשר.",m:"מצאת שבת עד 24:00"},
+{e:"💛",t:"ביתא קפה",p:"הרצליה · צמרות",c:"sweet",s:"open",z:2,d:"ביסטרו שכונתי רומנטי עם תפריט קינוחים.",m:"עד 24:00"},
+{e:"🥞",t:"פנקייק",p:"פתח תקווה · אבשלום גיסין 17",c:"sweet",s:"open",z:1,d:"פנקייקים מתוקים עד מאוחר. עצירה כיפית, פחות אינטימית.",m:"עד 02:00"},
+{e:"🍩",t:"סופגניות חנוכה",p:"בדרך",c:"sweet",s:"check",z:2,d:"רולדין בצים אורבן בקעת אונו, או סופגניית בריוש פיסטוק של דרימרי. לחלוק סופגנייה בנר השני.",m:"לבדוק שעות"},
+
+{e:"🃏",t:"משחק קופסה מהבית",p:"כל בית קפה שקט",c:"games",s:"open",z:3,d:"קודנימס דואט, ג׳איפור, פאצ׳וורק או חפיסת קלפים, בפינה רכה בבית קפה. הגרסה הכי קוזית של משחקי קופסה.",m:"בלי הזמנה"},
+{e:"🎳",t:"באולינג סנטר",p:"פתח תקווה · בזל 3",c:"games",s:"open",z:2,d:"אולם באולינג מהוקצע עם משחקייה נוסטלגית, סנוקר וקריוקי. ממש מול קפה גן סיפור.",m:"עד 04:00 · 03‑9242615"},
+{e:"🕹️",t:"סיטי באולינג",p:"פתח תקווה · תוצרת הארץ 3",c:"games",s:"check",z:2,d:"מתחם מקורה של 2,200 מ״ר: באולינג, ביליארד, סימולטורים ומשחקי וידאו, עם מסעדה ובר. קרוב למקס ברנר.",m:"לוודא שעות · מתחם ב.ס.ר"},
+{e:"🎳",t:"באולינג רמת גן",p:"רמת גן · אבא הלל 301",c:"games",s:"open",z:2,d:"14 מסלולים ובר־מסעדה, ליד האצטדיון. כדאי להזמין.",m:"שער 2 באצטדיון"},
+{e:"🎳",t:"ארבל באולינג",p:"קריית אונו · שלמה המלך 37",c:"games",s:"open",z:1,d:"הכי קרוב לבית שלה, בקניון קריית אונו.",m:"עד 02:00"},
+{e:"🎱",t:"גולד אנד בול",p:"פתח תקווה · שמלצר 12",c:"games",s:"open",z:2,d:"ביליארד, סנוקר וספורט־בר, פתוח עד השעות הקטנות.",m:"12:00–05:00"},
+{e:"🎱",t:"לינקולן ביליארד",p:"פתח תקווה · סגולה",c:"games",s:"open",z:1,d:"42 שולחנות, אבל רק 4 שולחנות פול, אז כדאי להזמין. אחרי 21:00 הכניסה מגיל 18.",m:"14:00–04:00"},
+{e:"🎱",t:"לינקולן ביליארד",p:"ראשון לציון · ז׳בוטינסקי 65",c:"games",s:"open",z:2,d:"21 שולחנות פול ושני חדרי VIP. חדר פרטי יכול להיות מגע נחמד.",m:"14:00–04:30"},
+{e:"🕹️",t:"פליפזון",p:"הרצליה פיתוח · משכית 8",c:"games",s:"check",z:3,d:"חדרי פינבול וארקייד פרטיים, עם 15 מכונות רק בשבילכם.",m:"לתאם: 054‑4999096"},
+{e:"🎲",t:"שש־בש בהספסל",p:"רמת גן · ביאליק 26",c:"games",s:"open",z:1,d:"בר תוסס עם הופעות ושש־בש. יותר רועש מאשר קוזי.",m:"עד 01:00"},
+{e:"🦊",t:"The Blue Fox",p:"תל אביב · פלורנטין 7",c:"games",s:"later",z:3,d:"בר משחקי קופסה עם יותר מ־200 משחקים וקוקטיילים טובים, ומדורג גבוה במיוחד לדייטים. בתל אביב, אז אולי במונית בפעם הבאה.",m:"מוצ״ש 19:00–01:00"},
+{e:"🎲",t:"ערבי משחקי קופסה קהילתיים",p:"רמת גן / פתח תקווה",c:"games",s:"later",z:2,d:"מה הלו״ז מארגנים ערבי משחקים בקניון ביאליק, והחממה בפתח תקווה ערכה ערב כזה בבר באלי. בדרך כלל בימי חול.",m:"לעקוב אחרי ההודעות"},
+
+{e:"⛳",t:"ניאון מיני גולף",p:"פתח תקווה · בר כוכבא 72",c:"active",s:"check",z:2,d:"מיני גולף זוהר בחושך עם 16 מסלולים, כל אחד בעיצוב של מדינה אחרת, וארקייד. מקורה, אז הגשם לא מפריע. ללבוש לבן!",m:"לוודא שפתוח בשבת: 073‑7795963"},
+{e:"⛸️",t:"החלקה על הקרח",p:"חולון · Ice Peaks",c:"active",s:"open",z:2,d:"45 דקות על הקרח, תירוץ מושלם להחזיק ידיים. בחנוכה יש הרבה משפחות.",m:"10:00–22:00 · חובה להזמין"},
+{e:"🏺",t:"סדנת אובניים זוגית",p:"רמת גן · CeramicAdi",c:"active",s:"check",z:3,d:"סדנה פרטית לשניים על האובניים. קשה להשיג בהתראה קצרה, אבל שווה טלפון.",m:"לבדוק זמינות"},
+{e:"✈️",t:"אולם הנחיתות בנתב״ג",p:"כ־15 דקות מקריית אונו",c:"active",s:"check",z:2,d:"רעיון מוזר ומקסים: קפה בארומה ולצפות באנשים שחוזרים הביתה ובמפגשים המרגשים.",m:"לבדוק שעות"},
+{e:"🎬",t:"קולנוע",p:"יס פלאנט איילון / סינמה סיטי גלילות",c:"active",s:"open",z:2,d:"סרט, ואחר כך ויכוח כיפי עליו מעל קינוח.",m:""},
+{e:"♨️",t:"חמי געש",p:"קיבוץ געש · 5 דק׳ מהרצליה",c:"active",s:"later",z:3,d:"המעיינות החמים היחידים במרכז, עם בריכה מקורה וג׳קוזי. בשבת נסגר מוקדם, אז זה רעיון לערב באמצע השבוע.",m:"לבדוק שעות בימי חול"},
+{e:"🎨",t:"Clay House",p:"תל אביב",c:"active",s:"later",z:3,d:"בית קפה שבו מציירים על כלי קרמיקה עם הקפה. רגוע ומתוק.",m:"בפעם הבאה"},
+
+{e:"✨",t:"פסטיבל האורות",p:"הרצליה · סוקולוב / בן גוריון",c:"show",s:"open",z:2,d:"מיצבי אור ענקיים בחנוכה, בכניסה חופשית. רק אם הגשם נרגע.",m:"17:00–22:00"},
+{e:"😂",t:"גיורא זינגר – סטנדאפ",p:"הרצליה · היכל בעיר",c:"show",s:"open",z:1,d:"סטנדאפ צמוד לפסטיבל האורות.",m:"21:00 · כ־135 ₪"},
+{e:"🎤",t:"מחווה לארית׳ה פרנקלין",p:"ראשון לציון · בלה צ׳או",c:"show",s:"open",z:2,d:"הופעה בבר קוקטיילים רומנטי במבנה לשימור.",m:"21:00 · מוהליבר 10"},
+{e:"😄",t:"אורי חזקיה – סטנדאפ",p:"גני תקווה",c:"show",s:"check",z:1,d:"ממש ליד הבית, אבל הכרטיסים אזלו. אולי יש רשימת המתנה.",m:"21:30"},
+{e:"🕎",t:"נר שני של חנוכה",p:"בכל מקום",c:"show",s:"open",z:3,d:"להדליק יחד: חנוכייה קטנה לנסיעה, או חנוכייה ציבורית.",m:"אחרי צאת שבת"},
+{e:"🍮",t:"אתגר הקינוחים",p:"בכל בית קפה",c:"show",s:"open",z:3,d:"כל אחד מזמין קינוח בשביל השני, בלי לשאול.",m:""},
+{e:"🧠",t:"פאב קוויז",p:"רמת גן · בר 65",c:"show",s:"later",z:2,d:"ערב טריוויה בקבוצות עם שאלות בתמונות, בווידאו ובזיהוי שירים. מתקיים בימי שלישי.",m:"ז׳בוטינסקי 65"}
+];
+
+const combos=[
+{e:"🌧️",t:"ערב ברחוב בזל",a:"פתח תקווה",best:true,z:3,steps:[["19:15","ארוחה וקינוח בקפה גן סיפור, בשולחן ליד הזכוכית"],["21:00","חוצים את הכביש לבאולינג סנטר לבאולינג או פול"],["23:00","חזרה הביתה, כרבע שעה נסיעה"]],why:"קודם חמים ואחר כך שובב, והכול באותו רחוב, דקה מתחת למטרייה."},
+{e:"🎳",t:"קודם משחק, אחר כך חום",a:"רמת גן ← גבעתיים",z:3,steps:[["19:15","באולינג ברמת גן"],["20:45","ארוחה ארוכה בבוטה"]],why:"האנרגיה של דייט הטיפוס, ואז מקום חמים לדבר בו."},
+{e:"🃏",t:"קלפים בפינה",a:"גבעתיים",z:3,steps:[["19:30","שולחן פינתי בג׳ונו"],["","ארוחה, יין בשבילה ומשחק קלפים או קופסה שהבאת"]],why:"הכי קרוב לבר משחקי קופסה, בלי לנסוע לתל אביב."},
+{e:"🎱",t:"ביליארד ואז שקט",a:"פתח תקווה",z:2,steps:[["19:30","כמה משחקי פול בגולד אנד בול"],["21:00","להירגע בבייקר סלון או בקפה גן סיפור"]],why:"מקומות ביליארד רועשים, אז ההמשך השקט נותן זמן לשיחה. וללמד אחד את השנייה מכה זה חצי מהכיף."},
+{e:"🕹️",t:"ערב ארקייד ושוקולד",a:"פתח תקווה",z:2,steps:[["19:30","באולינג, ביליארד וארקייד בסיטי באולינג"],["21:30","שוקו חם במקס ברנר, באותה שכונה"]],why:"הכי הרבה משחקים במקום אחד, ומשהו מתוק בסוף."},
+{e:"🍷",t:"קוזי בגבעתיים",a:"גבעתיים",z:3,steps:[["19:15","ארוחת ערב בבוטה"],["21:15","שוקו חם וקינוח בג׳ונו או בקפה רוטשילד"]],why:"שתי תחנות קרובות ברכב, ואווירה רכה כל הערב."},
+{e:"🎷",t:"לונדון בפתח תקווה",a:"פתח תקווה",z:3,steps:[["19:00","קוקטיילים ואוכל בבייקר סלון"],["21:30","קינוח במקס ברנר או בבליקר"]],why:"בר אינטימי עם ג׳אז, ואז משהו מתוק."},
+{e:"⛳",t:"זוהר ומתוק",a:"פתח תקווה",z:2,steps:[["19:30","ניאון מיני גולף (לוודא שפתוח)"],["21:00","קפה גן סיפור או מקס ברנר"]],why:"תחרות קלילה וצחוקים, ואז לשבת ולהתחמם."},
+{e:"🕹️",t:"פינבול ושוקולד",a:"הרצליה פיתוח",z:3,steps:[["19:30","חדר פינבול פרטי בפליפזון"],["21:00","קינוח במקס ברנר הרצליה"]],why:"משהו שונה וזכיר, רק שניכם."},
+{e:"🕎",t:"חנוכה בהרצליה",a:"הרצליה",z:2,steps:[["19:00","ארוחה בקלאטה 15"],["20:30","סיבוב קצר באורות, אם לא יורד גשם"],["21:00","סטנדאפ של גיורא זינגר"]],why:"הערב הכי חגיגי, אבל פחות זמן לשיחה."},
+{e:"⛸️",t:"קרח ושוקו",a:"חולון",z:2,steps:[["19:15","החלקה על הקרח ב־Ice Peaks"],["20:30","קינוח חם בדרך חזרה"]],why:"קר ומצחיק בהתחלה, חמים בסוף. הכניסה האחרונה לקרח כשעה לפני הסגירה."},
+{e:"🎤",t:"ערב מוזיקה",a:"ראשון לציון",z:2,steps:[["19:00","ארוחה מוקדמת"],["21:00","מחווה לארית׳ה פרנקלין בבלה צ׳או"]],why:"הופעה חיה בבר רומנטי."},
+{e:"🍇",t:"ערב יין שקט",a:"רמת השרון",z:3,steps:[["19:30","דאלי או סופיה ברחוב סוקולוב"],["","מנות קטנות, יין בשבילה והרבה שיחה"]],why:"השילוב הכי רגוע, אם רוצים בעיקר לדבר."}
+];
+
+const $=id=>document.getElementById(id);
+let cat="all",q="";
+const cozy=z=>`<span class="cz" title="מד קוזיות">${"<b>●</b>".repeat(z)}${"<i>●</i>".repeat(3-z)}</span>`;
+
+function match(i){
+  if(cat==="open"&&i.s!=="open")return false;
+  if(cat==="later"&&i.s!=="later")return false;
+  if(!["all","open","later"].includes(cat)&&i.c!==cat)return false;
+  if(q){const h=(i.t+i.p+i.d+i.m).toLowerCase();if(!h.includes(q))return false;}
+  return true;
+}
+function renderIdeas(){
+  const list=ideas.filter(match);
+  $("count").textContent=list.length?`${list.length} רעיונות`:"לא נמצא כלום. אולי לנסות מילה אחרת?";
+  $("ideasGrid").innerHTML=list.map(i=>`
+  <article class="card">
+    <div class="top"><div class="emoji">${i.e}</div><div><h3>${i.t}</h3><div class="place">${i.p}</div></div></div>
+    <p>${i.d}</p>
+    <div class="row">${i.m?`<span class="meta">${i.m}</span>`:`<span class="meta"></span>`}${cozy(i.z)}<span class="pill ${STATUS[i.s][1]}">${STATUS[i.s][0]}</span></div>
+  </article>`).join("");
+}
+function renderFilters(){
+  $("filters").innerHTML=Object.entries(CATS).map(([k,v])=>`<button class="chip ${k===cat?"on":""}" data-f="${k}">${v}</button>`).join("");
+  $("filters").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{cat=b.dataset.f;renderFilters();renderIdeas();});
+}
+function renderCombos(){
+  $("combosGrid").innerHTML=combos.map(c=>`
+  <article class="card ${c.best?"best":""}">
+    ${c.best?'<span class="badge">ההמלצה שלי לערב</span>':""}
+    <div class="top"><div class="emoji">${c.e}</div><div><h3>${c.t}</h3><div class="place">${c.a} · ${cozy(c.z)}</div></div></div>
+    <ol class="steps">${c.steps.map(s=>`<li>${s[0]?`<span class="time">${s[0]}</span>`:`<span class="time">…</span>`}<span>${s[1]}</span></li>`).join("")}</ol>
+    <p class="why">${c.why}</p>
+  </article>`).join("");
+}
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-selected",x===t));
+  $("ideas").hidden=t.dataset.tab!=="ideas";
+  $("combos").hidden=t.dataset.tab!=="combos";
+});
+$("q").addEventListener("input",e=>{q=e.target.value.trim().toLowerCase();renderIdeas();});
+
+const rain=$("rain");
+for(let i=0;i<70;i++){
+  const d=document.createElement("i");
+  d.style.left=Math.random()*100+"%";
+  d.style.animationDuration=(0.7+Math.random()*0.8)+"s";
+  d.style.animationDelay=(-Math.random()*2)+"s";
+  d.style.opacity=(0.3+Math.random()*0.7).toFixed(2);
+  rain.appendChild(d);
+}
+renderFilters();renderIdeas();renderCombos();
+</script>
+</body>
+</html>
